@@ -4,6 +4,7 @@ import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { createCounter, dayOf } from './counter.js';
 import { createGuard } from './guard.js';
+import { createProposals } from './proposals.js';
 import { createPause } from './pause.js';
 import { stageFrom, checkStage, pretendToday } from './stage.js';
 
@@ -27,6 +28,8 @@ export const pretending = pretend;
 export const batchSeconds = process.env.COUNTER_BATCH_SECONDS ? Number(process.env.COUNTER_BATCH_SECONDS) : 300;
 
 export const counter = createCounter(db, { batchSeconds });
+/** Campaigns sent in by others, waiting for a yes. */
+export const proposals = createProposals(db);
 export const guard = createGuard({
 	bits: Number(process.env.COUNTER_PUZZLE_BITS ?? 16),
 	limit: Number(process.env.COUNTER_RATE_LIMIT ?? 20)

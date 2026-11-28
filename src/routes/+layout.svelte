@@ -45,6 +45,7 @@
 	<a class="brand" href="/">The Counter</a>
 	<span class="toplinks">
 		<a href="/">All actions</a>
+		<a href="/propose">Propose</a>
 		<a href="/calendar">Calendar</a>
 		<a href="/privacy">Privacy</a>
 		<button type="button" class="theme" onclick={switchTheme}><span class="to-bright">Bright</span><span class="to-dark">Dark</span></button>

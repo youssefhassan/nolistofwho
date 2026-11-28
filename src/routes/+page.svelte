@@ -30,13 +30,13 @@
 	<section id={g.id} class="group">
 		<h2>{g.name}</h2>
 		{#if g.actions.length === 0}
-			<p class="muted">No action yet. Its turn comes.</p>
+			<p class="muted">{g.id === 'google' ? 'No action yet. Its turn comes.' : 'No action open right now.'}</p>
 		{/if}
 		{#each g.actions as a}
 			<a class="row" href="/a/{a.slug}">
 				<span>
 					<span class="when" class:dated={a.kind === 'day'}>
-						{#if a.kind === 'step'}A step · any day{:else if a.repeat === 'weekly'}Every {weekday(a.date)}{#if a.state === 'past'}{' '}· ended{:else}{' '}· {a.state === 'upcoming' ? 'next' : 'now'}: {niceDate(a.date)}{/if}{:else}{niceDate(a.date)}{#if a.state === 'past'}{' '}· closed{/if}{/if}
+						{#if a.kind === 'step'}A step · any day{:else if a.repeat === 'weekly'}Every {weekday(a.date)}{' '}· {a.state === 'upcoming' ? 'next' : 'now'}: {niceDate(a.date)}{:else}{niceDate(a.date)}{/if}
 					</span>
 					<span class="title">{a.title}</span>
 					{#if a.calledBy}<span class="muted small">Called by {a.calledBy}</span>{/if}
@@ -46,4 +46,27 @@
 		{/each}
 	</section>
 {/each}
+</div>
+
+<div class="below">
+	<section class="group propose-box">
+		<h2>Your campaign here</h2>
+		<p>Are you calling a strike, a shutdown day or a day to leave a platform together? Send it in. I read every one, and it goes on this page when I have checked it.</p>
+		<a class="go" href="/propose">Propose a campaign</a>
+	</section>
+	{#if data.past.length}
+		<section id="past" class="group">
+			<h2>Past actions</h2>
+			{#each data.past as a}
+				<a class="row" href="/a/{a.slug}">
+					<span>
+						<span class="when">{#if a.repeat === 'weekly'}Every {weekday(a.date)} · ended{:else}{niceDate(a.date)}{/if}</span>
+						<span class="title">{a.title}</span>
+						{#if a.calledBy}<span class="muted small">Called by {a.calledBy}</span>{/if}
+					</span>
+					{#if a.repeat !== 'weekly'}<span class="num">{n(a.in)}</span>{/if}
+				</a>
+			{/each}
+		</section>
+	{/if}
 </div>

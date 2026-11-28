@@ -1,0 +1,157 @@
+// Campaigns proposed by other people (Youssef, Nov 28, 2026: "make people able to add their campaigns ..
+// which has to be accepted by me"). A proposal is a few lines of text about a campaign and nothing about
+// the person who sent it: no ticket, no email, no IP address. Nothing is shown until it is accepted with
+// scripts/review.js on the server; a refused proposal is deleted.
+
+import { COMPANIES, dayOf } from './counter.js';
+
+const SCHEMA = `
+CREATE TABLE IF NOT EXISTS proposals (
+  id INTEGER PRIMARY KEY,
+  title TEXT NOT NULL,
+  ask TEXT NOT NULL,
+  company TEXT NOT NULL,
+  kind TEXT NOT NULL,             -- 'day' (a strike, a shutdown, a day to leave together) or 'step' (any day)
+  date TEXT,                      -- YYYY-MM-DD for a day
+  called_by TEXT NOT NULL,        -- the group or the name the call goes out under
+  url TEXT NOT NULL,              -- where the call can be read, so it can be checked
+  day TEXT NOT NULL               -- the day it was sent; not the hour
+);
+`;
+
+/** How many proposals may wait at once. A flood fills this and stops; it cannot fill the disk. */
+export const MAX_WAITING = 200;
+export const LIMITS = { title: [4, 60], ask: [10, 200], calledBy: [2, 60], url: [12, 200] };
+
+/** One line of plain text: no control characters, single spaces. */
+function line(s) {
+	return typeof s === 'string' ? s.replace(/[\u0000-\u001f\u007f\u200b-\u200f\u2028-\u202f\ufeff]/g, ' ').replace(/\s+/g, ' ').trim() : '';
+}
+
+function addDays(day, n) {
+	const d = new Date(day + 'T00:00:00Z');
+	d.setUTCDate(d.getUTCDate() + n);
+	return dayOf(d);
+}
+
+/** A real calendar day, written YYYY-MM-DD. */
+function realDay(s) {
+	if (typeof s !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(s)) return false;
+	const d = new Date(s + 'T00:00:00Z');
+	return !Number.isNaN(d.getTime()) && dayOf(d) === s;
+}
+
+/** An address for a web page, https only, with a real host. */
+function cleanUrl(s) {
+	const text = line(s);
+	let u;
+	try {
+		u = new URL(text);
+	} catch {
+		return '';
+	}
+	if (u.protocol !== 'https:' || !u.hostname.includes('.') || u.username || u.password) return '';
+	return u.href;
+}
+
+/**
+ * Checks a proposal and tidies it. Returns { ok: true, value } or { ok: false, field }.
+ * @param {any} input
+ * @param {string} today YYYY-MM-DD
+ */
+export function cleanProposal(input, today = dayOf()) {
+	const title = line(input?.title);
+	const ask = line(input?.ask);
+	const calledBy = line(input?.calledBy);
+	const url = cleanUrl(input?.url);
+	const company = COMPANIES.some((c) => c.id === input?.company) ? input.company : '';
+	const kind = input?.kind === 'step' ? 'step' : input?.kind === 'day' ? 'day' : '';
+	const between = (s, [min, max]) => s.length >= min && s.length <= max;
+	if (!between(title, LIMITS.title)) return { ok: false, field: 'title' };
+	if (!between(ask, LIMITS.ask)) return { ok: false, field: 'ask' };
+	if (!between(calledBy, LIMITS.calledBy)) return { ok: false, field: 'calledBy' };
+	if (!url || !between(url, LIMITS.url)) return { ok: false, field: 'url' };
+	if (!company) return { ok: false, field: 'company' };
+	if (!kind) return { ok: false, field: 'kind' };
+	let date = null;
+	if (kind === 'day') {
+		// Not a day that is over, and not further away than two years.
+		if (!realDay(input?.date) || input.date < today || input.date > addDays(today, 731)) return { ok: false, field: 'date' };
+		date = input.date;
+	}
+	return { ok: true, value: { title, ask, calledBy, url, company, kind, date } };
+}
+
+/** "Leave X together", 2027 -> "leave-x-together-2027". Letters and digits only, so it is safe in an address. */
+export function slugFor(title, date) {
+	const base = title.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40).replace(/-+$/, '');
+	const year = date ? date.slice(0, 4) : '';
+	return [base || 'action', year].filter(Boolean).join('-');
+}
+
+/** @param {import('node:sqlite').DatabaseSync} db the counter's file; createCounter must have run on it first */
+export function createProposals(db) {
+	db.exec(SCHEMA);
+	const q = {
+		count: db.prepare('SELECT COUNT(*) AS n FROM proposals'),
+		same: db.prepare('SELECT 1 FROM proposals WHERE lower(title) = lower(?) AND COALESCE(date, \'\') = ?'),
+		insert: db.prepare('INSERT INTO proposals (title, ask, company, kind, date, called_by, url, day) VALUES (?, ?, ?, ?, ?, ?, ?, ?)'),
+		all: db.prepare('SELECT * FROM proposals ORDER BY id'),
+		one: db.prepare('SELECT * FROM proposals WHERE id = ?'),
+		del: db.prepare('DELETE FROM proposals WHERE id = ?'),
+		slug: db.prepare('SELECT 1 FROM actions WHERE slug = ?'),
+		maxSort: db.prepare('SELECT COALESCE(MAX(sort), 0) AS n FROM actions'),
+		addAction: db.prepare(`INSERT INTO actions (slug, title, ask, company, kind, called_by, called_by_url, date, next, sort, repeat, until, days)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, NULL, NULL, 1)`)
+	};
+
+	/**
+	 * Put a proposal on the waiting list.
+	 * Returns 'waiting' (kept), 'already' (the same title and day is waiting), 'full' or 'bad:<field>'.
+	 */
+	function propose(input, { today = dayOf() } = {}) {
+		const c = cleanProposal(input, today);
+		if (!c.ok) return `bad:${c.field}`;
+		const v = c.value;
+		if (q.same.get(v.title, v.date ?? '')) return 'already';
+		if (Number(q.count.get().n) >= MAX_WAITING) return 'full';
+		q.insert.run(v.title, v.ask, v.company, v.kind, v.date, v.calledBy, v.url, today);
+		return 'waiting';
+	}
+
+	function waiting() {
+		return q.all.all();
+	}
+
+	/**
+	 * Accept one: it becomes an action and leaves the waiting list.
+	 * @param {number} id
+	 * @param {{ slug?: string }} [opts] the address under /a/, if the made one is not wanted
+	 * @returns {{ slug: string } | null} null when there is no such proposal
+	 */
+	function accept(id, opts = {}) {
+		const p = q.one.get(id);
+		if (!p) return null;
+		let slug = opts.slug ?? slugFor(p.title, p.date);
+		if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(slug) || slug.length > 60) throw new Error('A slug is lower-case letters, digits and single dashes, 60 characters at most.');
+		if (opts.slug && q.slug.get(slug)) throw new Error(`There is already an action at /a/${slug}.`);
+		for (let n = 2; q.slug.get(slug); n++) slug = `${slugFor(p.title, p.date)}-${n}`;
+		db.exec('BEGIN');
+		try {
+			q.addAction.run(slug, p.title, p.ask, p.company, p.kind, p.called_by, p.url, p.date, Number(q.maxSort.get().n) + 10);
+			q.del.run(id);
+			db.exec('COMMIT');
+		} catch (e) {
+			db.exec('ROLLBACK');
+			throw e;
+		}
+		return { slug };
+	}
+
+	/** Refuse one: it is deleted. @returns {boolean} */
+	function refuse(id) {
+		return Number(q.del.run(id).changes) > 0;
+	}
+
+	return { propose, waiting, accept, refuse };
+}

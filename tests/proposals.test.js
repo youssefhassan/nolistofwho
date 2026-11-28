@@ -1,0 +1,116 @@
+// Run: npm test
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { DatabaseSync } from 'node:sqlite';
+import { createCounter, stateOf } from '../src/lib/server/counter.js';
+import { createProposals, cleanProposal, slugFor, MAX_WAITING } from '../src/lib/server/proposals.js';
+
+const TODAY = '2026-11-28';
+const GOOD = { title: 'One day off Instagram', ask: "Don't open Instagram for one day.", calledBy: 'Some Group', url: 'https://example.org/call', company: 'meta', kind: 'day', date: '2026-12-10' };
+function fresh() {
+	const db = new DatabaseSync(':memory:');
+	const counter = createCounter(db, { batchSeconds: 0 });
+	return { db, counter, proposals: createProposals(db) };
+}
+
+test('a proposal waits and is not an action until it is accepted', () => {
+	const { counter, proposals } = fresh();
+	const before = counter.listActions().length;
+	assert.equal(proposals.propose(GOOD, { today: TODAY }), 'waiting');
+	assert.equal(counter.listActions().length, before);
+	assert.equal(proposals.waiting().length, 1);
+});
+
+test('accepting makes an action people can count in on, and empties the waiting list', () => {
+	const { counter, proposals } = fresh();
+	proposals.propose(GOOD, { today: TODAY });
+	const { slug } = proposals.accept(proposals.waiting()[0].id);
+	assert.equal(slug, 'one-day-off-instagram-2026');
+	const a = counter.getAction(slug);
+	assert.equal(a.called_by, 'Some Group');
+	assert.equal(a.called_by_url, 'https://example.org/call');
+	assert.equal(stateOf(a, TODAY), 'upcoming');
+	assert.equal(counter.join(slug, 'a'.repeat(64), { today: TODAY }), 'counted');
+	assert.equal(proposals.waiting().length, 0);
+});
+
+test('an accepted action survives a restart', () => {
+	const { db, proposals } = fresh();
+	proposals.propose(GOOD, { today: TODAY });
+	const { slug } = proposals.accept(proposals.waiting()[0].id);
+	assert.ok(createCounter(db, { batchSeconds: 0 }).getAction(slug));
+});
+
+test('refusing deletes it; an unknown number changes nothing', () => {
+	const { proposals } = fresh();
+	proposals.propose(GOOD, { today: TODAY });
+	assert.equal(proposals.refuse(999), false);
+	assert.equal(proposals.accept(999), null);
+	assert.equal(proposals.refuse(proposals.waiting()[0].id), true);
+	assert.equal(proposals.waiting().length, 0);
+});
+
+test('the same name and day cannot wait twice', () => {
+	const { proposals } = fresh();
+	proposals.propose(GOOD, { today: TODAY });
+	assert.equal(proposals.propose({ ...GOOD, title: 'ONE DAY OFF INSTAGRAM' }, { today: TODAY }), 'already');
+	assert.equal(proposals.propose({ ...GOOD, date: '2026-12-11' }, { today: TODAY }), 'waiting');
+});
+
+test('two accepted actions with the same name get different addresses; a taken slug is refused', () => {
+	const { proposals } = fresh();
+	proposals.propose(GOOD, { today: TODAY });
+	const a = proposals.accept(proposals.waiting()[0].id);
+	proposals.propose(GOOD, { today: TODAY });
+	const b = proposals.accept(proposals.waiting()[0].id);
+	assert.equal(b.slug, a.slug + '-2');
+	proposals.propose(GOOD, { today: TODAY });
+	assert.throws(() => proposals.accept(proposals.waiting()[0].id, { slug: 'x-leave' }));
+	assert.throws(() => proposals.accept(proposals.waiting()[0].id, { slug: 'Bad Slug' }));
+	assert.equal(proposals.waiting().length, 1);
+});
+
+test('what is refused at the door', () => {
+	const bad = (over, field) => assert.deepEqual(cleanProposal({ ...GOOD, ...over }, TODAY), { ok: false, field });
+	bad({ title: 'abc' }, 'title');
+	bad({ title: 'x'.repeat(61) }, 'title');
+	bad({ ask: 'short' }, 'ask');
+	bad({ ask: 'x'.repeat(201) }, 'ask');
+	bad({ calledBy: '' }, 'calledBy');
+	bad({ url: 'http://example.org' }, 'url');
+	bad({ url: 'javascript:alert(1)' }, 'url');
+	bad({ url: 'https://localhost/x' }, 'url');
+	bad({ url: 'https://user:pass@example.org/' }, 'url');
+	bad({ company: 'nobody' }, 'company');
+	bad({ kind: 'weekly' }, 'kind');
+	bad({ date: '2026-11-27' }, 'date'); // yesterday
+	bad({ date: '2026-02-31' }, 'date');
+	bad({ date: '2029-01-01' }, 'date');
+	bad({ date: undefined }, 'date');
+	bad({ title: 12345 }, 'title');
+});
+
+test('text is tidied: one line, no hidden characters; a step has no date', () => {
+	const c = cleanProposal({ ...GOOD, title: '  One  day\n off​ Instagram ', kind: 'step', date: '2026-12-10' }, TODAY);
+	assert.equal(c.value.title, 'One day off Instagram');
+	assert.equal(c.value.date, null);
+});
+
+test('a flood stops at the limit', () => {
+	const { proposals } = fresh();
+	for (let i = 0; i < MAX_WAITING; i++) assert.equal(proposals.propose({ ...GOOD, title: `Action number ${i}` }, { today: TODAY }), 'waiting');
+	assert.equal(proposals.propose({ ...GOOD, title: 'One more action' }, { today: TODAY }), 'full');
+});
+
+test('slugs hold only letters, digits and dashes', () => {
+	assert.equal(slugFor('Leave X together!', '2027-01-20'), 'leave-x-together-2027');
+	assert.equal(slugFor('Ünïcode / ../ <b>', null), 'unicode-b');
+	assert.equal(slugFor('مقاطعة', '2027-01-01'), 'action-2027');
+});
+
+test('a proposal keeps nothing about the sender', () => {
+	const { db, proposals } = fresh();
+	proposals.propose({ ...GOOD, ticket: 'a'.repeat(64), email: 'x@example.org', ip: '1.2.3.4' }, { today: TODAY });
+	const cols = db.prepare('PRAGMA table_info(proposals)').all().map((c) => c.name);
+	assert.deepEqual(cols, ['id', 'title', 'ask', 'company', 'kind', 'date', 'called_by', 'url', 'day']);
+});
