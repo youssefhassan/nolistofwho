@@ -6,6 +6,7 @@ import { createCounter, dayOf } from './counter.js';
 import { createGuard } from './guard.js';
 import { createProposals } from './proposals.js';
 import { createPause } from './pause.js';
+import { createNotifier } from './notify.js';
 import { stageFrom, checkStage, pretendToday } from './stage.js';
 
 export const stage = stageFrom();
@@ -42,3 +43,6 @@ export const pause = createPause({
 	perHour: Number(process.env.COUNTER_PAUSE_PER_HOUR ?? 3000),
 	holdMinutes: Number(process.env.COUNTER_PAUSE_MINUTES ?? 15)
 });
+
+/** Tells the organiser at once that a proposed campaign is waiting. Live only; a test copy sends no mail. */
+export const proposalWaiting = stage === 'live' ? createNotifier() : () => false;

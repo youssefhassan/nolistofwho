@@ -25,7 +25,7 @@
 	</ul>
 
 	<h2>If you propose a campaign</h2>
-	<p>The <a href="/propose">form for organisers</a> keeps the text you type (the name, the ask, the day, who is calling it, the link) and the day you sent it. It keeps nothing about you: no ticket, no email, no IP address. Nothing is shown until I have read it and accepted it; then the text is public. A campaign I refuse is deleted.</p>
+	<p>The <a href="/propose">form for organisers</a> keeps the text you type (the name, the ask, the day, who is calling it, the link) and the day you sent it. It keeps nothing about you: no ticket, no email, no IP address. When one arrives, the server sends me a short note by email. The note says only that a proposal is waiting; it holds none of your text, and its time is the one thing about your proposal that is finer than the day. Nothing is shown until I have read it and accepted it; then the text is public. A campaign I refuse is deleted.</p>
 
 	<h2>What your own device keeps</h2>
 	<p>If you tick "Remember my words", your six words stay in this browser, on your device, and are never sent. So does your own record: which actions and which weeks you counted. I keep no history of anyone: every action, and every week of a weekly one, makes a new ticket from your words, and the tickets can't be linked. For a few minutes after you count in, it also keeps a note that adds your count to the number on your screen, until the public number includes it; then the note is dropped. Anyone who opens your browser can see your words and your record, and your words are proof that you took part: keep them like a key. "Forget me on this device" clears all of it.</p>

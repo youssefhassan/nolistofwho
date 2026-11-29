@@ -23,7 +23,7 @@ Tested on Node 26. It uses Node's built-in `node:sqlite`, so there is no databas
 
 ```
 npm install
-npm test             # 71 tests: the ticket, count-once, the privacy rules, abuse, proposals
+npm test             # 74 tests: the ticket, count-once, the privacy rules, abuse, proposals
 npm run dev          # http://localhost:5173
 npm run build && PORT=3000 ORIGIN=http://localhost:3000 node build
 ```
@@ -37,7 +37,7 @@ Most of the tests in `tests/personas.test.js` talk to the built server over HTTP
 - `src/lib/server/db.js`: one SQLite file.
 - `src/lib/server/guard.js` and `pause.js`: the puzzle, the rate limit and the pause.
 - `src/lib/server/stage.js`: staging or live. The stage is stamped inside the database file, so a test file can never be opened as the live one.
-- `src/lib/server/proposals.js` and `src/routes/propose/`: anyone can propose a campaign. A proposal holds a few lines about the campaign and nothing about who sent it. Nothing is shown until the organiser accepts it with `scripts/review.js` on the server; there is no admin page to attack.
+- `src/lib/server/proposals.js` and `src/routes/propose/`: anyone can propose a campaign. A proposal holds a few lines about the campaign and nothing about who sent it. Nothing is shown until the organiser accepts it with `scripts/review.js` on the server; there is no admin page to attack. `src/lib/server/notify.js` mails the organiser a note that something is waiting, with none of the proposal's text.
 - `scripts/server/`: the nightly backup, the pause switch and a daily note of the counts to the organiser.
 
 ## Settings
