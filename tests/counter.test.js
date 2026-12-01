@@ -475,3 +475,14 @@ test('a rough amount is said roughly', async () => {
 	assert.equal(roughly(0.15 * 10), '1.50');
 	assert.equal(roughly(2.5e9), '2.5 billion');
 });
+
+test('the seed gives two of our own actions a figure, and the others none', () => {
+	const db = new DatabaseSync(':memory:');
+	const counter = createCounter(db, { batchSeconds: 0 });
+	const prime = counter.getAction('amazon-cancel-prime');
+	assert.equal(prime.effect_each, 89.9);
+	assert.equal(prime.effect_per, 'year');
+	assert.match(prime.effect_url, /^https:\/\//);
+	assert.equal(counter.getAction('meta-delete-facebook').effect_each, 72);
+	assert.equal(counter.getAction('x-sundays').effect_each, null);
+});

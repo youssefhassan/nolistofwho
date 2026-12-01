@@ -75,7 +75,9 @@ CREATE TABLE IF NOT EXISTS milestones (
 /** The actions known today. New actions are new rows here; nothing else changes. */
 export const SEED = [
 	{ slug: 'attention-strike-2026', title: 'The Attention Strike', ask: 'Log off every big tech platform for 24 hours. Buy nothing.', company: 'bigtech', kind: 'day', called_by: 'Take Back Big Tech', called_by_url: 'https://takebackbigtech.com/attention-strike', date: '2026-11-27', next: 'x-sundays', sort: 10 },
-	{ slug: 'amazon-cancel-prime', title: 'I cancelled Prime', ask: 'Cancel Amazon Prime. It is the first step out.', company: 'amazon', kind: 'step', next: 'amazon-request-data', sort: 30 },
+	{ slug: 'amazon-cancel-prime', title: 'I cancelled Prime', ask: 'Cancel Amazon Prime. It is the first step out.', company: 'amazon', kind: 'step', next: 'amazon-request-data', sort: 30,
+	  // Prime in Germany: 89.90 euros a year, read on Amazon's page on Dec 1, 2026. Other countries pay other prices (US 139 dollars, France 69.90 euros).
+	  effect: { each: 89.9, unit: 'euros', per: 'year', url: 'https://www.amazon.de/amazonprime' } },
 	{ slug: 'amazon-request-data', title: 'I requested my data from Amazon', ask: 'Ask Amazon for everything it holds on you. Amazon may cover several stores in one request, so check what yours includes.', company: 'amazon', kind: 'step', next: 'amazon-delete-2026', sort: 40 },
 	// Always open, like the other Amazon steps (Youssef, Nov 20, 2026: "the strike is just the strike... it should be there always").
 	// The slug keeps its "2026" so the address stays the same.
@@ -84,7 +86,10 @@ export const SEED = [
 	{ slug: 'x-weekday', title: 'One working day off X', ask: "One day, not every week. Don't open X on a working day, when the ads run. Request your X archive the same day.", company: 'x', kind: 'day', date: '2027-01-13', next: 'x-leave', sort: 70 },
 	{ slug: 'x-leave', title: 'Leave X together', ask: 'Post your new handle, then deactivate.', company: 'x', kind: 'day', date: '2027-01-20', sort: 80 },
 	{ slug: 'instagram-tuesdays', title: 'Instagram-free Tuesdays', ask: "Don't open Instagram on Tuesday.", company: 'meta', kind: 'day', repeat: 'weekly', date: '2026-11-24', sort: 85 },
-	{ slug: 'meta-delete-facebook', title: 'I deleted Facebook', ask: 'Download your data first, fix the apps you log into with Facebook, hand over your pages, then delete.', company: 'meta', kind: 'step', next: 'meta-less-personalised-ads', sort: 90 },
+	{ slug: 'meta-delete-facebook', title: 'I deleted Facebook', ask: 'Download your data first, fix the apps you log into with Facebook, hand over your pages, then delete.', company: 'meta', kind: 'step', next: 'meta-less-personalised-ads', sort: 90,
+	  // Meta's own price in the EU for Facebook and Instagram without ads: 5.99 euros a month on the web since Nov 13, 2024, so about 72 euros a year.
+	  // A price, not reported earnings; Meta's reported world average is 57.03 dollars per daily person for 2025 (10-K).
+	  effect: { each: 72, unit: 'euros', per: 'year', url: 'https://about.fb.com/news/2024/11/facebook-and-instagram-to-offer-subscription-for-no-ads-in-europe/' } },
 	{ slug: 'meta-less-personalised-ads', title: 'I switched to less personalised ads', ask: 'In the EU, Meta must offer ads that use less of your data. Switch it on.', company: 'meta', kind: 'step', sort: 100 }
 ];
 
@@ -210,13 +215,14 @@ export function createCounter(db, opts = {}) {
 	migrate(db);
 	db.exec(SCHEMA);
 
-	const upsert = db.prepare(`INSERT INTO actions (slug, title, ask, company, kind, called_by, called_by_url, date, next, sort, repeat, until, days)
-		VALUES (:slug, :title, :ask, :company, :kind, :called_by, :called_by_url, :date, :next, :sort, :repeat, :until, :days)
+	const upsert = db.prepare(`INSERT INTO actions (slug, title, ask, company, kind, called_by, called_by_url, date, next, sort, repeat, until, days, effect_each, effect_unit, effect_per, effect_url)
+		VALUES (:slug, :title, :ask, :company, :kind, :called_by, :called_by_url, :date, :next, :sort, :repeat, :until, :days, :effect_each, :effect_unit, :effect_per, :effect_url)
 		ON CONFLICT(slug) DO UPDATE SET title=excluded.title, ask=excluded.ask, company=excluded.company, kind=excluded.kind,
 		called_by=excluded.called_by, called_by_url=excluded.called_by_url, date=excluded.date, next=excluded.next, sort=excluded.sort,
-		repeat=excluded.repeat, until=excluded.until, days=excluded.days`);
+		repeat=excluded.repeat, until=excluded.until, days=excluded.days,
+		effect_each=excluded.effect_each, effect_unit=excluded.effect_unit, effect_per=excluded.effect_per, effect_url=excluded.effect_url`);
 	for (const a of SEED) {
-		upsert.run({ slug: a.slug, title: a.title, ask: a.ask, company: a.company, kind: a.kind, called_by: a.called_by ?? null, called_by_url: a.called_by_url ?? null, date: a.date ?? null, next: a.next ?? null, sort: a.sort, repeat: a.repeat ?? null, until: a.until ?? null, days: a.days ?? 1 });
+		upsert.run({ slug: a.slug, title: a.title, ask: a.ask, company: a.company, kind: a.kind, called_by: a.called_by ?? null, called_by_url: a.called_by_url ?? null, date: a.date ?? null, next: a.next ?? null, sort: a.sort, repeat: a.repeat ?? null, until: a.until ?? null, days: a.days ?? 1, effect_each: a.effect?.each ?? null, effect_unit: a.effect?.unit ?? null, effect_per: a.effect?.per ?? null, effect_url: a.effect?.url ?? null });
 	}
 	const retire = db.prepare('DELETE FROM actions WHERE slug = ?');
 	for (const slug of RETIRED) retire.run(slug);
