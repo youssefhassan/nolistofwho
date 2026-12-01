@@ -169,7 +169,7 @@
 			<p><b>{n(everyone)} of {n(mark.next)}.</b> {n(mark.toGo)} to go to the next milestone{a.repeat === 'weekly' ? `, all ${weekday(a.date)}s added up` : ''}.</p>
 		</div>
 	{/if}
-	{#if a.effect}<p class="small effect"><b>Roughly what one person's part is worth:</b> {a.effect} {#if a.effectUrl}<a href={a.effectUrl} rel="noreferrer">Source</a>.{/if} <span class="muted">This is an approximate figure, not an exact one. If you think it is wrong, write to contact@nolistofwho.org.</span></p>{/if}
+	{#if a.effect}<p class="small effect"><b>If a million of us did this:</b> {a.effect} {#if a.effectUrl}<a href={a.effectUrl} rel="noreferrer">Source</a>.{/if} <span class="muted">A rough guess, to give a feeling for the size. Do not take it too seriously.</span></p>{/if}
 	{#each data.reached as m}<p class="muted small reached">{n(m.n)} reached on {niceDate(m.day)}.</p>{/each}
 	{#if youIncluded}
 		<p class="muted small"><b>Your count is on your screen already.</b> Everyone else sees it at {clock(bump.until)}, together with everyone who counts in before then. That way nobody can match a jump in the number to a person.</p>

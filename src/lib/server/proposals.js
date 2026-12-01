@@ -15,7 +15,7 @@ CREATE TABLE IF NOT EXISTS proposals (
   date TEXT,                      -- YYYY-MM-DD for a day
   called_by TEXT NOT NULL,        -- the group or the name the call goes out under
   url TEXT NOT NULL,              -- where the call can be read, so it can be checked
-  effect TEXT,                    -- optional: what one person's part is worth, per day or per year, as an estimate
+  effect TEXT,                    -- optional: what it would cost the company if a million people did this; a rough guess, shown as one
   effect_url TEXT,                -- the source of that figure; needed when an effect is given
   day TEXT NOT NULL               -- the day it was sent; not the hour
 );

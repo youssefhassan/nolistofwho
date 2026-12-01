@@ -24,8 +24,8 @@
 		company: 'Pick who it is aimed at.',
 		kind: 'Pick a day or a step.',
 		date: 'Pick a day from today on, at most two years away.',
-		effect: `The effect needs ${L.effect[0]} to ${L.effect[1]} characters, or leave it empty.`,
-		effectUrl: 'A figure needs its source: a link that starts with https://. Or leave the effect empty.'
+		effect: `The guess needs ${L.effect[0]} to ${L.effect[1]} characters, or leave it empty.`,
+		effectUrl: 'A figure needs its source: a link that starts with https://. Or leave the guess empty.'
 	};
 
 	async function send(e) {
@@ -103,9 +103,9 @@
 				<input id="p-url" type="url" bind:value={url} required maxlength={L.url[1]} placeholder="https://" />
 				<p class="muted small">A page or a post of yours about it. I use it to check that the campaign is real, and the action links to it.</p>
 
-				<label for="p-effect">What is one person's part worth? (optional)</label>
-				<input id="p-effect" bind:value={effect} maxlength={L.effect[1]} placeholder="About … per person, per day or per year" />
-				<p class="muted small">For example, the money a company does not earn from one person in a day or a year. It will be shown as a rough figure, so write "about" or "roughly". No figure without a source.</p>
+				<label for="p-effect">If a million of us did this, what would it cost the company? (optional)</label>
+				<input id="p-effect" bind:value={effect} maxlength={L.effect[1]} placeholder="The company would earn about … less a year" />
+				<p class="muted small">A rough guess is enough: write "about" or "roughly". It is shown as a guess, not as a fact, next to "If a million of us did this". No figure without a source.</p>
 				{#if effect.trim()}
 					<label for="p-effect-url">Where does that figure come from?</label>
 					<input id="p-effect-url" type="url" bind:value={effectUrl} maxlength={L.url[1]} placeholder="https://" />
