@@ -10,6 +10,8 @@
 	let company = $state('bigtech');
 	let kind = $state('day');
 	let date = $state('');
+	let effect = $state('');
+	let effectUrl = $state('');
 	let busy = $state(false);
 	let step = $state('');
 	let result = $state(null); // 'waiting' | 'already' | 'full' | 'slow_down' | 'paused' | 'error' | { field }
@@ -21,7 +23,9 @@
 		url: 'The link has to start with https:// and lead to a page where the call can be read.',
 		company: 'Pick who it is aimed at.',
 		kind: 'Pick a day or a step.',
-		date: 'Pick a day from today on, at most two years away.'
+		date: 'Pick a day from today on, at most two years away.',
+		effect: `The effect needs ${L.effect[0]} to ${L.effect[1]} characters, or leave it empty.`,
+		effectUrl: 'A figure needs its source: a link that starts with https://. Or leave the effect empty.'
 	};
 
 	async function send(e) {
@@ -30,7 +34,7 @@
 		result = null;
 		try {
 			const { solvePuzzle } = await import('#lib/ticket.js');
-			const body = { title, ask, calledBy, url, company, kind, date: kind === 'day' ? date : undefined };
+			const body = { title, ask, calledBy, url, company, kind, date: kind === 'day' ? date : undefined, effect: effect.trim() || undefined, effectUrl: effect.trim() ? effectUrl : undefined };
 			let res, out;
 			// A puzzle made before a server restart is refused once; then a fresh one is fetched and solved.
 			for (let attempt = 0; attempt < 2; attempt++) {
@@ -98,6 +102,14 @@
 				<label for="p-url">Where can the call be read?</label>
 				<input id="p-url" type="url" bind:value={url} required maxlength={L.url[1]} placeholder="https://" />
 				<p class="muted small">A page or a post of yours about it. I use it to check that the campaign is real, and the action links to it.</p>
+
+				<label for="p-effect">What is one person's part worth? (optional)</label>
+				<input id="p-effect" bind:value={effect} maxlength={L.effect[1]} placeholder="About … per person, per day or per year" />
+				<p class="muted small">For example, the money a company does not earn from one person in a day or a year. An estimate is fine if you say so. No figure without a source.</p>
+				{#if effect.trim()}
+					<label for="p-effect-url">Where does that figure come from?</label>
+					<input id="p-effect-url" type="url" bind:value={effectUrl} maxlength={L.url[1]} placeholder="https://" />
+				{/if}
 
 				{#if result?.field}<p class="removed" role="alert">{FIELD[result.field]}</p>{/if}
 				{#if result === 'full'}<p class="removed" role="alert">Too many campaigns are waiting right now. Try again in a few days, or write to contact@nolistofwho.org.</p>{/if}

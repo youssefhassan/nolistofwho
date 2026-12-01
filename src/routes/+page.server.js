@@ -1,15 +1,19 @@
 import { counter, now } from '#lib/server/db.js';
 import { COMPANIES, stateOf, currentRound } from '#lib/server/counter.js';
+import { milestone } from '#lib/milestones.js';
 
 export function load() {
 	const at = now();
+	const { all } = counter.numbers();
 	const actions = counter.listActions().map((a) => {
 		const r = currentRound(a, at);
 		const c = counter.countOf(a.slug, r?.key ?? '');
 		return {
 			slug: a.slug, title: a.title, company: a.company, kind: a.kind, repeat: a.repeat,
 			date: r?.start ?? a.date, calledBy: a.called_by, state: stateOf(a, at),
-			in: c.in, did: c.did
+			in: c.in, did: c.did,
+			// every round added up, and the next mark on the ladder
+			all: all[a.slug] ?? 0, nextMark: milestone(all[a.slug] ?? 0).next
 		};
 	});
 	// A clean list (Youssef, Nov 28): what is over moves to its own section at the end. In each group the

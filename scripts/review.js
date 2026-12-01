@@ -27,6 +27,7 @@ if (!cmd) {
 		console.log(`    ${p.kind === 'day' ? p.date : 'a step, any day'} · aimed at ${p.company} · sent ${p.day}`);
 		console.log(`    Ask: ${p.ask}`);
 		console.log(`    Called by: ${p.called_by}`);
+		if (p.effect) console.log(`    Effect, as they say: ${p.effect}\n    Their source for it: ${p.effect_url}`);
 		console.log(`    Read it at: ${p.url}\n`);
 	}
 } else if (cmd === 'accept' && Number.isInteger(id)) {

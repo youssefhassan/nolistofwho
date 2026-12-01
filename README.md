@@ -23,7 +23,7 @@ Tested on Node 26. It uses Node's built-in `node:sqlite`, so there is no databas
 
 ```
 npm install
-npm test             # 74 tests: the ticket, count-once, the privacy rules, abuse, proposals
+npm test             # 78 tests: the ticket, count-once, the privacy rules, abuse, proposals
 npm run dev          # http://localhost:5173
 npm run build && PORT=3000 ORIGIN=http://localhost:3000 node build
 ```

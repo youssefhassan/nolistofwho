@@ -3,6 +3,7 @@
 // City and postal code (optional) are kept apart, in `places`, as counts with no ticket and no day next to them
 // (Youssef, Nov 24: "optional, not necessarily related to a ticket").
 
+import { LADDER } from '../milestones.js';
 import { cleanCountry, cleanCity, cleanPostal } from '../area.js';
 
 /** A ticket is 32 bytes of Argon2id output, as 64 hex characters. Anything else is refused. */
@@ -22,7 +23,9 @@ CREATE TABLE IF NOT EXISTS actions (
   sort INTEGER NOT NULL DEFAULT 0,
   repeat TEXT,                    -- NULL (once) or 'weekly'
   until TEXT,                     -- weekly: the last round starts on or before this day; NULL: no end yet
-  days INTEGER NOT NULL DEFAULT 1 -- how long one round lasts: 1 for a day, 31 for a month
+  days INTEGER NOT NULL DEFAULT 1, -- how long one round lasts: 1 for a day, 31 for a month
+  effect TEXT,                    -- what one person's part is worth, as an estimate in one line (Dec 1, 2026)
+  effect_url TEXT                 -- where that figure comes from
 );
 -- WITHOUT ROWID: rows sit in ticket order, so the file does not record who came first.
 -- round: '' for an action that happens once, or the start day of one round of a repeating action.
@@ -57,6 +60,13 @@ CREATE TABLE IF NOT EXISTS removals (
   action_slug TEXT PRIMARY KEY,
   count INTEGER NOT NULL DEFAULT 0
 );
+-- Milestones reached: the mark and the day, nothing about who. A mark stays once it is reached.
+CREATE TABLE IF NOT EXISTS milestones (
+  action_slug TEXT NOT NULL,
+  n INTEGER NOT NULL,
+  day TEXT NOT NULL,
+  PRIMARY KEY (action_slug, n)
+) WITHOUT ROWID;
 `;
 
 /** The actions known today. New actions are new rows here; nothing else changes. */
@@ -221,14 +231,16 @@ export function createCounter(db, opts = {}) {
 		addTotal: db.prepare('INSERT INTO totals (action_slug, name, sum) VALUES (?, ?, ?) ON CONFLICT(action_slug, name) DO UPDATE SET sum = sum + excluded.sum'),
 		totals: db.prepare('SELECT action_slug, name, sum FROM totals'),
 		removals: db.prepare('SELECT action_slug, count FROM removals'),
-		removalGen: db.prepare('SELECT COALESCE(SUM(count), 0) AS n FROM removals')
+		removalGen: db.prepare('SELECT COALESCE(SUM(count), 0) AS n FROM removals'),
+		reach: db.prepare('INSERT OR IGNORE INTO milestones (action_slug, n, day) VALUES (?, ?, ?)'),
+		reached: db.prepare('SELECT action_slug, n, day FROM milestones ORDER BY n')
 	};
 
 	let snapshot = null;
 	let snapshotAt = 0;
 	let snapshotTaken = 0; // the real moment the snapshot was read from the table
 
-	function takeSnapshot() {
+	function takeSnapshot(day = dayOf()) {
 		const counts = {}; // actions that happen once, and steps: counts[slug]
 		const rounds = {}; // repeating actions: rounds[slug][round start day]
 		for (const r of q.counts.all()) {
@@ -240,7 +252,19 @@ export function createCounter(db, opts = {}) {
 		for (const r of q.totals.all()) (totals[r.action_slug] ??= {})[r.name] = Number(r.sum);
 		const removed = {};
 		for (const r of q.removals.all()) removed[r.action_slug] = Number(r.count);
-		return { counts, rounds, totals, removed };
+		// Everyone counted for an action, all its rounds added up (his decision for weekly actions, Dec 1, 2026).
+		// A step counts the people who did it.
+		const all = {};
+		for (const a of q.actions.all()) {
+			const c = counts[a.slug];
+			let sum = c ? (a.kind === 'step' ? c.did : c.in) : 0;
+			for (const r of Object.values(rounds[a.slug] ?? {})) sum += r.in;
+			all[a.slug] = sum;
+			for (const m of LADDER) if (m <= sum) q.reach.run(a.slug, m, day);
+		}
+		const reached = {};
+		for (const r of q.reached.all()) (reached[r.action_slug] ??= []).push({ n: Number(r.n), day: r.day });
+		return { counts, rounds, totals, removed, all, reached };
 	}
 
 	/**
@@ -250,7 +274,7 @@ export function createCounter(db, opts = {}) {
 	function numbers(nowMs = Date.now()) {
 		const epoch = batchMs ? Math.floor(nowMs / batchMs) : nowMs;
 		if (!snapshot || batchMs === 0 || epoch !== snapshotAt) {
-			snapshot = takeSnapshot();
+			snapshot = takeSnapshot((opts.today ?? (() => dayOf(new Date(nowMs))))());
 			snapshotAt = epoch;
 			snapshotTaken = nowMs;
 		}
@@ -400,6 +424,8 @@ function migrate(db) {
 		if (!a.includes('repeat')) db.exec('ALTER TABLE actions ADD COLUMN repeat TEXT');
 		if (!a.includes('until')) db.exec('ALTER TABLE actions ADD COLUMN until TEXT');
 		if (!a.includes('days')) db.exec('ALTER TABLE actions ADD COLUMN days INTEGER NOT NULL DEFAULT 1');
+		if (!a.includes('effect')) db.exec('ALTER TABLE actions ADD COLUMN effect TEXT');
+		if (!a.includes('effect_url')) db.exec('ALTER TABLE actions ADD COLUMN effect_url TEXT');
 	}
 	if (has('entries')) {
 		const e = cols('entries');

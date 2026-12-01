@@ -15,13 +15,15 @@ CREATE TABLE IF NOT EXISTS proposals (
   date TEXT,                      -- YYYY-MM-DD for a day
   called_by TEXT NOT NULL,        -- the group or the name the call goes out under
   url TEXT NOT NULL,              -- where the call can be read, so it can be checked
+  effect TEXT,                    -- optional: what one person's part is worth, per day or per year, as an estimate
+  effect_url TEXT,                -- the source of that figure; needed when an effect is given
   day TEXT NOT NULL               -- the day it was sent; not the hour
 );
 `;
 
 /** How many proposals may wait at once. A flood fills this and stops; it cannot fill the disk. */
 export const MAX_WAITING = 200;
-export const LIMITS = { title: [4, 60], ask: [10, 200], calledBy: [2, 60], url: [12, 200] };
+export const LIMITS = { title: [4, 60], ask: [10, 200], calledBy: [2, 60], url: [12, 200], effect: [10, 160] };
 
 /** One line of plain text: no control characters, single spaces. */
 function line(s) {
@@ -73,13 +75,21 @@ export function cleanProposal(input, today = dayOf()) {
 	if (!url || !between(url, LIMITS.url)) return { ok: false, field: 'url' };
 	if (!company) return { ok: false, field: 'company' };
 	if (!kind) return { ok: false, field: 'kind' };
+	// The effect is optional. When it is given, it needs a source: no figure without a link (Youssef, Dec 1, 2026).
+	const effect = line(input?.effect);
+	let effectUrl = null;
+	if (effect) {
+		if (!between(effect, LIMITS.effect)) return { ok: false, field: 'effect' };
+		effectUrl = cleanUrl(input?.effectUrl);
+		if (!effectUrl || !between(effectUrl, LIMITS.url)) return { ok: false, field: 'effectUrl' };
+	}
 	let date = null;
 	if (kind === 'day') {
 		// Not a day that is over, and not further away than two years.
 		if (!realDay(input?.date) || input.date < today || input.date > addDays(today, 731)) return { ok: false, field: 'date' };
 		date = input.date;
 	}
-	return { ok: true, value: { title, ask, calledBy, url, company, kind, date } };
+	return { ok: true, value: { title, ask, calledBy, url, company, kind, date, effect: effect || null, effectUrl } };
 }
 
 /** "Leave X together", 2027 -> "leave-x-together-2027". Letters and digits only, so it is safe in an address. */
@@ -92,17 +102,21 @@ export function slugFor(title, date) {
 /** @param {import('node:sqlite').DatabaseSync} db the counter's file; createCounter must have run on it first */
 export function createProposals(db) {
 	db.exec(SCHEMA);
+	// A file from before Dec 1, 2026 has no effect columns.
+	const have = db.prepare('PRAGMA table_info(proposals)').all().map((c) => c.name);
+	if (!have.includes('effect')) db.exec('ALTER TABLE proposals ADD COLUMN effect TEXT');
+	if (!have.includes('effect_url')) db.exec('ALTER TABLE proposals ADD COLUMN effect_url TEXT');
 	const q = {
 		count: db.prepare('SELECT COUNT(*) AS n FROM proposals'),
 		same: db.prepare('SELECT 1 FROM proposals WHERE lower(title) = lower(?) AND COALESCE(date, \'\') = ?'),
-		insert: db.prepare('INSERT INTO proposals (title, ask, company, kind, date, called_by, url, day) VALUES (?, ?, ?, ?, ?, ?, ?, ?)'),
+		insert: db.prepare('INSERT INTO proposals (title, ask, company, kind, date, called_by, url, day, effect, effect_url) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'),
 		all: db.prepare('SELECT * FROM proposals ORDER BY id'),
 		one: db.prepare('SELECT * FROM proposals WHERE id = ?'),
 		del: db.prepare('DELETE FROM proposals WHERE id = ?'),
 		slug: db.prepare('SELECT 1 FROM actions WHERE slug = ?'),
 		maxSort: db.prepare('SELECT COALESCE(MAX(sort), 0) AS n FROM actions'),
-		addAction: db.prepare(`INSERT INTO actions (slug, title, ask, company, kind, called_by, called_by_url, date, next, sort, repeat, until, days)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, NULL, NULL, 1)`)
+		addAction: db.prepare(`INSERT INTO actions (slug, title, ask, company, kind, called_by, called_by_url, date, next, sort, repeat, until, days, effect, effect_url)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, NULL, NULL, 1, ?, ?)`)
 	};
 
 	/**
@@ -115,7 +129,7 @@ export function createProposals(db) {
 		const v = c.value;
 		if (q.same.get(v.title, v.date ?? '')) return 'already';
 		if (Number(q.count.get().n) >= MAX_WAITING) return 'full';
-		q.insert.run(v.title, v.ask, v.company, v.kind, v.date, v.calledBy, v.url, today);
+		q.insert.run(v.title, v.ask, v.company, v.kind, v.date, v.calledBy, v.url, today, v.effect, v.effectUrl);
 		return 'waiting';
 	}
 
@@ -138,7 +152,7 @@ export function createProposals(db) {
 		for (let n = 2; q.slug.get(slug); n++) slug = `${slugFor(p.title, p.date)}-${n}`;
 		db.exec('BEGIN');
 		try {
-			q.addAction.run(slug, p.title, p.ask, p.company, p.kind, p.called_by, p.url, p.date, Number(q.maxSort.get().n) + 10);
+			q.addAction.run(slug, p.title, p.ask, p.company, p.kind, p.called_by, p.url, p.date, Number(q.maxSort.get().n) + 10, p.effect ?? null, p.effect_url ?? null);
 			q.del.run(id);
 			db.exec('COMMIT');
 		} catch (e) {

@@ -112,5 +112,31 @@ test('a proposal keeps nothing about the sender', () => {
 	const { db, proposals } = fresh();
 	proposals.propose({ ...GOOD, ticket: 'a'.repeat(64), email: 'x@example.org', ip: '1.2.3.4' }, { today: TODAY });
 	const cols = db.prepare('PRAGMA table_info(proposals)').all().map((c) => c.name);
-	assert.deepEqual(cols, ['id', 'title', 'ask', 'company', 'kind', 'date', 'called_by', 'url', 'day']);
+	// effect and effect_url are about the campaign (Dec 1, 2026), not about who sent it
+	assert.deepEqual(cols, ['id', 'title', 'ask', 'company', 'kind', 'date', 'called_by', 'url', 'effect', 'effect_url', 'day']);
+});
+
+// The effect: what one person's part is worth (Dec 1, 2026)
+test('an effect is optional, needs a source, and goes with the action when accepted', () => {
+	const { counter, proposals } = fresh();
+	assert.equal(proposals.propose({ ...GOOD, title: 'No effect given' }, { today: TODAY }), 'waiting');
+	assert.equal(proposals.propose({ ...GOOD, title: 'Too short', effect: 'a lot' }, { today: TODAY }), 'bad:effect');
+	assert.equal(proposals.propose({ ...GOOD, title: 'No source', effect: 'About 15 cents per person per day' }, { today: TODAY }), 'bad:effectUrl');
+	assert.equal(proposals.propose({ ...GOOD, title: 'Bad source', effect: 'About 15 cents per person per day', effectUrl: 'http://example.org' }, { today: TODAY }), 'bad:effectUrl');
+	const withEffect = { ...GOOD, title: 'With an effect', effect: 'About 15 cents per person per day', effectUrl: 'https://example.org/report' };
+	assert.equal(proposals.propose(withEffect, { today: TODAY }), 'waiting');
+	const p = proposals.waiting().find((x) => x.title === 'With an effect');
+	assert.equal(p.effect, 'About 15 cents per person per day');
+	const { slug } = proposals.accept(p.id);
+	const a = counter.getAction(slug);
+	assert.equal(a.effect, 'About 15 cents per person per day');
+	assert.equal(a.effect_url, 'https://example.org/report');
+});
+
+test('a proposals table from before the effect gets its new columns', () => {
+	const db = new DatabaseSync(':memory:');
+	createCounter(db, { batchSeconds: 0 });
+	db.exec("CREATE TABLE proposals (id INTEGER PRIMARY KEY, title TEXT NOT NULL, ask TEXT NOT NULL, company TEXT NOT NULL, kind TEXT NOT NULL, date TEXT, called_by TEXT NOT NULL, url TEXT NOT NULL, day TEXT NOT NULL)");
+	const proposals = createProposals(db);
+	assert.equal(proposals.propose({ ...GOOD, effect: 'About 15 cents per person per day', effectUrl: 'https://example.org/report' }, { today: TODAY }), 'waiting');
 });

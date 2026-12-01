@@ -437,3 +437,31 @@ test('the pause also goes on for a slow flood: too many in one hour', async () =
 	p.counted();
 	assert.equal(p.paused(), 'flood');
 });
+
+// Milestones (Dec 1, 2026)
+import { milestone, LADDER } from '../src/lib/milestones.js';
+
+test('milestone: the next mark and how far it is', () => {
+	assert.deepEqual(milestone(0), { reached: null, next: 10, toGo: 10, part: 0 });
+	assert.deepEqual(milestone(6), { reached: null, next: 10, toGo: 4, part: 0.6 });
+	assert.equal(milestone(10).reached, 10);
+	assert.equal(milestone(10).next, 25);
+	assert.equal(milestone(99).toGo, 1);
+	assert.equal(milestone(LADDER.at(-1)).next, null);
+	assert.equal(milestone(-3).next, 10);
+	assert.equal(milestone('x').toGo, 10);
+});
+
+test('a reached milestone is kept with its day, and stays', () => {
+	const c = createCounter(new DatabaseSync(':memory:'), { batchSeconds: 0, today: () => '2026-12-14' });
+	const slug = 'amazon-cancel-prime';
+	const ticket = (i) => i.toString(16).padStart(64, '0');
+	for (let i = 1; i <= 9; i++) c.join(slug, ticket(i));
+	assert.equal(c.numbers().all[slug], 9);
+	assert.equal(c.numbers().reached[slug], undefined);
+	c.join(slug, ticket(10));
+	assert.deepEqual(c.numbers().reached[slug], [{ n: 10, day: '2026-12-14' }]);
+	// a removal later does not take the mark away
+	c.remove(slug, { day: '2026-12-14' });
+	assert.deepEqual(c.numbers().reached[slug], [{ n: 10, day: '2026-12-14' }]);
+});

@@ -190,3 +190,40 @@ His words: "we need to clean and to add strikes and exodus dates on the counter 
 - **Not done:** the public source (github.com/youssefhassan/nolistofwho) does not have this change yet; `scripts/publish-counter.sh` needs his yes.
 
 **A note the moment a campaign is proposed (Youssef, Nov 29, 2026: "I want the proposal to come immediately... just to notify me and then we can check it together here"; LIVE Nov 29, 20:24, on his "Deploy everything").** When a proposal joins the waiting list, the server mails the organiser one line: a proposal is waiting, and how many. It carries none of the proposal's text, because the organiser's mailbox is at a big mail company for now; the text is read on the server with `scripts/review.js`. At most one note in ten minutes, so a flood of proposals is not a flood of mail. A test copy sends nothing. The cost, said on the privacy page: the note's time is finer than the day the proposal is stored with. The daily note (08:00) also gives the number waiting. There is still no admin page and no admin login.
+
+## Milestones and effect (Youssef, Tue Dec 1, 2026). Milestones LIVE Dec 1, 20:29. The effect field on proposals LIVE Dec 1. The effect figures for our own actions: NOT yet, the sources are still to read
+
+His words: "we have to do milestones. So for example, we're now 1 and 6 and 2. The numbers are really low. So the next milestone would be 10. And then the next milestone would be 100 and so on. And if we can calculate roughly losses per user for these companies ... per year you make Mark Zuckerberg lose X ... less money going to Amazon other than the orders that you will miss, other than the data points ... let's plan these milestones and purposes or effect or impact." (He named Avaaz as the model for milestones.)
+
+### Milestones
+
+- The ladder: 10, 25, 50, 100, 250, 500, 1,000, then 2,500, 5,000, 10,000 (Claude's proposal; his said 10, then 100. The steps between are there so the next one is never far).
+- Each action shows: the number, the next milestone, and how many are missing ("6 of 10. 4 to go.").
+- A reached milestone stays on the page with its day ("10 reached on Dec 14").
+- Needs nothing new about people: it is the count we already keep. One new table: action, milestone, the day it was reached.
+- Open: a weekly action (Tuesdays) counts per day; its milestone is for the best day so far, or for all days added up? His to decide.
+
+### Effect: what one press is worth
+
+Shown as an estimate, with the sum written out and the source named, on the action's page and in the form for a proposal (optional fields: an amount per person, per day or per year, and the link it comes from; checked by him like the rest).
+
+First numbers (Dec 1, searches only; each to be read at the source before it goes on a page):
+
+- Meta (Instagram, WhatsApp, Facebook together; Meta does not give a figure for Instagram alone): revenue 2025 $200.97bn; 3.58bn people a day in Dec 2025 (Meta's results for 2025). About $56 a person a year, about 15 cents a day, world average. Claude's division, not Meta's own "average revenue per person" figure, which is in the 10-K and still to read. Europe and North America are higher than the average; Meta stopped giving regions (to check).
+- His example of $2 a day is about 13 times too high for the world average.
+- Amazon Prime in Germany: 8.99 euros a month or 89.90 a year (press, Dec 1; amazon.de to check). Cancelling it is an exact amount, not an estimate. Orders not made: unknown per person; never guessed.
+- X: no public revenue figures since 2022. No number unless a source is found.
+- "Data points you miss": no honest money figure exists. Said in words, not in money.
+
+### The care (Claude's view, his to overrule)
+
+- One day off is not revenue divided by 365 lost for certain: an advertiser may show the ad the next day. Say "about", and say what the sum is.
+- At today's counts the money is tiny (6 people, one day, Meta: about 90 cents). Shown now, it works against us. Proposal: show the per-person figure from the start ("one year without Instagram: about $56 that Meta does not earn from you"), and show the total for everyone only from 100 people on.
+- Never a made-up number: every figure has its source link next to it, as on the privacy page.
+
+### As built (Dec 1)
+
+- His decisions: the ladder as proposed (10, 25, 50, 100, ...); a weekly action counts all its rounds added up; a proposal can say what one person's part is worth.
+- `src/lib/milestones.js` (the ladder, shared by browser and server); table `milestones` (action, mark, day); the home page shows "of 10" under each number, the action page a bar with "6 of 10. 4 to go to the next milestone." and each reached mark with its day. A mark stays when entries are removed later.
+- Proposals: optional `effect` (10 to 160 characters) and `effect_url` (https, required with an effect). Shown by `scripts/review.js`; carried to the action on accept; the action page shows it as "an estimate" with its source link.
+- Our own actions carry no effect yet (the seed does not set it).

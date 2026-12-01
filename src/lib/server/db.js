@@ -28,7 +28,7 @@ export const pretending = pretend;
 
 export const batchSeconds = process.env.COUNTER_BATCH_SECONDS ? Number(process.env.COUNTER_BATCH_SECONDS) : 300;
 
-export const counter = createCounter(db, { batchSeconds });
+export const counter = createCounter(db, { batchSeconds, today });
 /** Campaigns sent in by others, waiting for a yes. */
 export const proposals = createProposals(db);
 export const guard = createGuard({

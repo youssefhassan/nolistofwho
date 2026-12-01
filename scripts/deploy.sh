@@ -14,5 +14,5 @@ npx vite build
 ssh "$HOST" "mkdir -p ~/counter/app ~/counter/no_backup"
 rsync -az --delete build package.json package-lock.json "$HOST:counter/app/"
 # The scripts the organiser runs on the server (review a proposed campaign, remove an entry) and the files they import.
-rsync -azR scripts/review.js scripts/remove.js src/lib/server/counter.js src/lib/server/proposals.js src/lib/server/stage.js src/lib/server/notify.js src/lib/area.js src/lib/countries.js "$HOST:counter/app/"
+rsync -azR scripts/review.js scripts/remove.js src/lib/server/counter.js src/lib/server/proposals.js src/lib/server/stage.js src/lib/server/notify.js src/lib/milestones.js src/lib/area.js src/lib/countries.js "$HOST:counter/app/"
 ssh "$HOST" "cd $APP && npm ci --omit=dev --ignore-scripts --no-audit --no-fund --loglevel=error && systemctl --user restart counter && sleep 2 && systemctl --user --no-pager status counter | head -5"

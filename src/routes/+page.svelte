@@ -41,7 +41,10 @@
 					<span class="title">{a.title}</span>
 					{#if a.calledBy}<span class="muted small">Called by {a.calledBy}</span>{/if}
 				</span>
-				<span class="num">{n(a.kind === 'step' ? a.did : a.in)}</span>
+				<span class="numbox">
+					<span class="num">{n(a.kind === 'step' ? a.did : a.in)}</span>
+					{#if a.nextMark}<span class="of">{a.repeat === 'weekly' ? `${n(a.all)} in all, ` : ''}of {n(a.nextMark)}</span>{/if}
+				</span>
 			</a>
 		{/each}
 	</section>
