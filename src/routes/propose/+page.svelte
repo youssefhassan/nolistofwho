@@ -1,4 +1,5 @@
 <script>
+	import { UNITS } from '#lib/milestones.js';
 	import { niceDate } from '#lib/format.js';
 	let { data } = $props();
 	const L = data.limits;
@@ -11,6 +12,7 @@
 	let kind = $state('day');
 	let date = $state('');
 	let effect = $state('');
+	let effectUnit = $state('dollars');
 	let effectUrl = $state('');
 	let busy = $state(false);
 	let step = $state('');
@@ -24,7 +26,7 @@
 		company: 'Pick who it is aimed at.',
 		kind: 'Pick a day or a step.',
 		date: 'Pick a day from today on, at most two years away.',
-		effect: `The guess needs ${L.effect[0]} to ${L.effect[1]} characters, or leave it empty.`,
+		effect: 'The figure has to be a number above zero, for one person. Or leave it empty.',
 		effectUrl: 'A figure needs its source: a link that starts with https://. Or leave the guess empty.'
 	};
 
@@ -34,7 +36,7 @@
 		result = null;
 		try {
 			const { solvePuzzle } = await import('#lib/ticket.js');
-			const body = { title, ask, calledBy, url, company, kind, date: kind === 'day' ? date : undefined, effect: effect.trim() || undefined, effectUrl: effect.trim() ? effectUrl : undefined };
+			const body = { title, ask, calledBy, url, company, kind, date: kind === 'day' ? date : undefined, effectEach: String(effect).trim() ? Number(effect) : undefined, effectUnit, effectUrl: String(effect).trim() ? effectUrl : undefined };
 			let res, out;
 			// A puzzle made before a server restart is refused once; then a fresh one is fetched and solved.
 			for (let attempt = 0; attempt < 2; attempt++) {
@@ -103,10 +105,13 @@
 				<input id="p-url" type="url" bind:value={url} required maxlength={L.url[1]} placeholder="https://" />
 				<p class="muted small">A page or a post of yours about it. I use it to check that the campaign is real, and the action links to it.</p>
 
-				<label for="p-effect">If a million of us did this, what would it cost the company? (optional)</label>
-				<input id="p-effect" bind:value={effect} maxlength={L.effect[1]} placeholder="The company would earn about … less a year" />
-				<p class="muted small">A rough guess is enough: write "about" or "roughly". It is shown as a guess, not as a fact, next to "If a million of us did this". No figure without a source.</p>
-				{#if effect.trim()}
+				<label for="p-effect">Roughly how much does the company earn from one person {kind === 'step' ? 'in a year' : 'on one day'}? (optional)</label>
+				<div class="row2">
+					<input id="p-effect" type="number" min="0" step="any" inputmode="decimal" bind:value={effect} placeholder="0" />
+					<select aria-label="In" bind:value={effectUnit}>{#each UNITS as u}<option value={u}>{u}</option>{/each}</select>
+				</div>
+				<p class="muted small">A rough guess is enough. The page multiplies it: what the next milestone would mean, and what a million would mean. It is shown as a guess, not as a fact. No figure without a source.</p>
+				{#if String(effect ?? '').trim()}
 					<label for="p-effect-url">Where does that figure come from?</label>
 					<input id="p-effect-url" type="url" bind:value={effectUrl} maxlength={L.url[1]} placeholder="https://" />
 				{/if}

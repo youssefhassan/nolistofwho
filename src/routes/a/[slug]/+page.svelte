@@ -4,7 +4,7 @@
 	import { COUNTRIES, COUNTRY_NAME } from '#lib/countries.js';
 	import { cleanCity, cleanPostal } from '#lib/area.js';
 	import { GUIDES } from '#lib/guides.js';
-	import { milestone } from '#lib/milestones.js';
+	import { milestone, roughly } from '#lib/milestones.js';
 	import { loadMine, markMine, loadPending, addPending } from '#lib/device.js';
 	import { key, initKey } from '#lib/words.svelte.js';
 	import Words from '#lib/Words.svelte';
@@ -68,6 +68,7 @@
 	// Milestones: everyone counted, every round added up, with your own fresh count.
 	const everyone = $derived(a.kind === 'step' ? shownDid : a.repeat === 'weekly' ? allRounds : shownIn);
 	const mark = $derived(milestone(everyone));
+	const who = $derived(a.company === 'bigtech' || !a.companyName ? 'big tech' : a.companyName);
 	const youIncluded = $derived(bump.in > 0 || bump.did > 0);
 	const clock = (ms) => new Date(ms).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 	const batchText = $derived(data.batchSeconds % 60 === 0 ? (data.batchSeconds === 300 ? 'five minutes' : `${data.batchSeconds / 60} minutes`) : `${data.batchSeconds} seconds`);
@@ -169,7 +170,13 @@
 			<p><b>{n(everyone)} of {n(mark.next)}.</b> {n(mark.toGo)} to go to the next milestone{a.repeat === 'weekly' ? `, all ${weekday(a.date)}s added up` : ''}.</p>
 		</div>
 	{/if}
-	{#if a.effect}<p class="small effect"><b>If a million of us did this:</b> {a.effect} {#if a.effectUrl}<a href={a.effectUrl} rel="noreferrer">Source</a>.{/if} <span class="muted">A rough guess, to give a feeling for the size. Do not take it too seriously.</span></p>{/if}
+	{#if a.effectEach}
+		<p class="small effect">
+			{#if mark.next && data.state !== 'past'}<b>What {n(mark.next)} would mean:</b> about {roughly(a.effectEach * mark.next)} {a.effectUnit}{isStep ? ' a year' : ''} that {who} does not earn. Not much yet. {/if}<b>At a million:</b> about {roughly(a.effectEach * 1e6)} {a.effectUnit}{isStep ? ' a year' : ''}. That is something.
+			{#if a.effectUrl}<a href={a.effectUrl} rel="noreferrer">Source</a>.{/if}
+			<span class="muted">A rough guess, to give a feeling for the size. Do not take it too seriously.</span>
+		</p>
+	{/if}
 	{#each data.reached as m}<p class="muted small reached">{n(m.n)} reached on {niceDate(m.day)}.</p>{/each}
 	{#if youIncluded}
 		<p class="muted small"><b>Your count is on your screen already.</b> Everyone else sees it at {clock(bump.until)}, together with everyone who counts in before then. That way nobody can match a jump in the number to a person.</p>

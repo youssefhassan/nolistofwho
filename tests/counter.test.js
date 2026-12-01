@@ -465,3 +465,13 @@ test('a reached milestone is kept with its day, and stays', () => {
 	c.remove(slug, { day: '2026-12-14' });
 	assert.deepEqual(c.numbers().reached[slug], [{ n: 10, day: '2026-12-14' }]);
 });
+
+test('a rough amount is said roughly', async () => {
+	const { roughly } = await import('../src/lib/milestones.js');
+	assert.equal(roughly(56 * 10), '560');
+	assert.equal(roughly(56 * 1000), '56,000');
+	assert.equal(roughly(56 * 1e6), '56 million');
+	assert.equal(roughly(89.9 * 1e6), '90 million');
+	assert.equal(roughly(0.15 * 10), '1.50');
+	assert.equal(roughly(2.5e9), '2.5 billion');
+});

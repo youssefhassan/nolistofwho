@@ -16,3 +16,20 @@ export function milestone(total) {
 	for (const m of LADDER) if (m <= t) reached = m;
 	return { reached, next, toGo: next ? next - t : 0, part: next ? t / next : 1 };
 }
+
+/** The units a rough figure can be given in. */
+export const UNITS = ['dollars', 'euros'];
+
+/**
+ * A rough amount, said roughly: two figures at most, so nobody reads it as exact.
+ * 560 -> "560", 56000 -> "56,000", 56000000 -> "56 million", 1.5 -> "1.50".
+ * @param {number} v
+ */
+export function roughly(v) {
+	if (!(v > 0)) return '0';
+	const two = Number(v.toPrecision(2));
+	if (two >= 1e9) return `${+(two / 1e9).toPrecision(2)} billion`;
+	if (two >= 1e6) return `${+(two / 1e6).toPrecision(2)} million`;
+	if (two >= 100) return two.toLocaleString('en-US', { maximumFractionDigits: 0 });
+	return two.toLocaleString('en-US', { minimumFractionDigits: two % 1 ? 2 : 0, maximumFractionDigits: 2 });
+}
