@@ -172,9 +172,8 @@
 	{/if}
 	{#if a.effectEach}
 		<p class="small effect">
-			{#if mark.next && data.state !== 'past'}<b>What {n(mark.next)} would mean:</b> about {roughly(a.effectEach * mark.next)} {a.effectUnit}{a.effectPer === 'year' ? ' a year' : ''} that {who} does not earn. Not much yet.{' '}{/if}<b>At a million:</b> about {roughly(a.effectEach * 1e6)} {a.effectUnit}{a.effectPer === 'year' ? ' a year' : ''}. That is something.
+			{#if mark.next && data.state !== 'past'}<b>What {n(mark.next)} would mean:</b> roughly {roughly(a.effectEach * mark.next)} {a.effectUnit}{a.effectPer === 'year' ? ' a year' : ''} that {who} does not earn. Not much yet.{' '}{/if}<b>At a million:</b> roughly {roughly(a.effectEach * 1e6)} {a.effectUnit}{a.effectPer === 'year' ? ' a year' : ''}. That is something.
 			{#if a.effectUrl}<a href={a.effectUrl} rel="noreferrer">Source</a>.{/if}
-			<span class="muted">A rough guess, to give a feeling for the size. Do not take it too seriously.</span>
 		</p>
 	{/if}
 	{#each data.reached as m}<p class="muted small reached">{n(m.n)} reached on {niceDate(m.day)}.</p>{/each}

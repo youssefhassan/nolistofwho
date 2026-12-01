@@ -112,7 +112,7 @@
 					<select aria-label="In" bind:value={effectUnit}>{#each UNITS as u}<option value={u}>{u}</option>{/each}</select>
 					<select aria-label="For" bind:value={effectPer}><option value="year">in a year (leaving, cancelling)</option><option value="day">on one day (a strike, a day off)</option></select>
 				</div>
-				<p class="muted small">A rough guess is enough. The page multiplies it: what the next milestone would mean, and what a million would mean. It is shown as a guess, not as a fact. No figure without a source.</p>
+				<p class="muted small">A rough guess is enough. The page multiplies it: what the next milestone would mean, and what a million would mean. It is shown with the word "roughly". No figure without a source.</p>
 				{#if String(effect ?? '').trim()}
 					<label for="p-effect-url">Where does that figure come from?</label>
 					<input id="p-effect-url" type="url" bind:value={effectUrl} maxlength={L.url[1]} placeholder="https://" />
