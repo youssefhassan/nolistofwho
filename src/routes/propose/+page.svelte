@@ -13,6 +13,7 @@
 	let date = $state('');
 	let effect = $state('');
 	let effectUnit = $state('dollars');
+	let effectPer = $state('year');
 	let effectUrl = $state('');
 	let busy = $state(false);
 	let step = $state('');
@@ -36,7 +37,7 @@
 		result = null;
 		try {
 			const { solvePuzzle } = await import('#lib/ticket.js');
-			const body = { title, ask, calledBy, url, company, kind, date: kind === 'day' ? date : undefined, effectEach: String(effect).trim() ? Number(effect) : undefined, effectUnit, effectUrl: String(effect).trim() ? effectUrl : undefined };
+			const body = { title, ask, calledBy, url, company, kind, date: kind === 'day' ? date : undefined, effectEach: String(effect).trim() ? Number(effect) : undefined, effectUnit, effectPer, effectUrl: String(effect).trim() ? effectUrl : undefined };
 			let res, out;
 			// A puzzle made before a server restart is refused once; then a fresh one is fetched and solved.
 			for (let attempt = 0; attempt < 2; attempt++) {
@@ -105,10 +106,11 @@
 				<input id="p-url" type="url" bind:value={url} required maxlength={L.url[1]} placeholder="https://" />
 				<p class="muted small">A page or a post of yours about it. I use it to check that the campaign is real, and the action links to it.</p>
 
-				<label for="p-effect">Roughly how much does the company earn from one person {kind === 'step' ? 'in a year' : 'on one day'}? (optional)</label>
+				<label for="p-effect">Roughly how much does the company earn from one person? (optional)</label>
 				<div class="row2">
 					<input id="p-effect" type="number" min="0" step="any" inputmode="decimal" bind:value={effect} placeholder="0" />
 					<select aria-label="In" bind:value={effectUnit}>{#each UNITS as u}<option value={u}>{u}</option>{/each}</select>
+					<select aria-label="For" bind:value={effectPer}><option value="year">in a year (leaving, cancelling)</option><option value="day">on one day (a strike, a day off)</option></select>
 				</div>
 				<p class="muted small">A rough guess is enough. The page multiplies it: what the next milestone would mean, and what a million would mean. It is shown as a guess, not as a fact. No figure without a source.</p>
 				{#if String(effect ?? '').trim()}

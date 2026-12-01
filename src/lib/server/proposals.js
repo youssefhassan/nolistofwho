@@ -3,7 +3,7 @@
 // the person who sent it: no ticket, no email, no IP address. Nothing is shown until it is accepted with
 // scripts/review.js on the server; a refused proposal is deleted.
 
-import { UNITS } from '../milestones.js';
+import { UNITS, PERS } from '../milestones.js';
 import { COMPANIES, dayOf } from './counter.js';
 
 const SCHEMA = `
@@ -19,6 +19,7 @@ CREATE TABLE IF NOT EXISTS proposals (
   effect TEXT,                    -- not used since the evening of Dec 1, 2026: the figure is a number now, see effect_each
   effect_each REAL,               -- optional: roughly what the company earns from one person, in a year (a step) or in one day (a day)
   effect_unit TEXT,               -- 'dollars' or 'euros'
+  effect_per TEXT,                -- 'day' or 'year': a day off counts for a day, leaving counts for a year
   effect_url TEXT,                -- the source of that figure; needed when a figure is given
   day TEXT NOT NULL               -- the day it was sent; not the hour
 );
@@ -85,12 +86,15 @@ export function cleanProposal(input, today = dayOf()) {
 	const given = input?.effectEach !== undefined && input?.effectEach !== null && input?.effectEach !== '';
 	let effectEach = null;
 	let effectUnit = null;
+	let effectPer = null;
 	let effectUrl = null;
 	if (given) {
 		effectEach = Number(input.effectEach);
 		if (!Number.isFinite(effectEach) || effectEach <= 0 || effectEach > EFFECT_MAX) return { ok: false, field: 'effect' };
 		if (!UNITS.includes(input?.effectUnit)) return { ok: false, field: 'effect' };
 		effectUnit = input.effectUnit;
+		if (!PERS.includes(input?.effectPer)) return { ok: false, field: 'effect' };
+		effectPer = input.effectPer;
 		effectUrl = cleanUrl(input?.effectUrl);
 		if (!effectUrl || !between(effectUrl, LIMITS.url)) return { ok: false, field: 'effectUrl' };
 	}
@@ -100,7 +104,7 @@ export function cleanProposal(input, today = dayOf()) {
 		if (!realDay(input?.date) || input.date < today || input.date > addDays(today, 731)) return { ok: false, field: 'date' };
 		date = input.date;
 	}
-	return { ok: true, value: { title, ask, calledBy, url, company, kind, date, effectEach, effectUnit, effectUrl } };
+	return { ok: true, value: { title, ask, calledBy, url, company, kind, date, effectEach, effectUnit, effectPer, effectUrl } };
 }
 
 /** "Leave X together", 2027 -> "leave-x-together-2027". Letters and digits only, so it is safe in an address. */
@@ -119,17 +123,18 @@ export function createProposals(db) {
 	if (!have.includes('effect_url')) db.exec('ALTER TABLE proposals ADD COLUMN effect_url TEXT');
 	if (!have.includes('effect_each')) db.exec('ALTER TABLE proposals ADD COLUMN effect_each REAL');
 	if (!have.includes('effect_unit')) db.exec('ALTER TABLE proposals ADD COLUMN effect_unit TEXT');
+	if (!have.includes('effect_per')) db.exec('ALTER TABLE proposals ADD COLUMN effect_per TEXT');
 	const q = {
 		count: db.prepare('SELECT COUNT(*) AS n FROM proposals'),
 		same: db.prepare('SELECT 1 FROM proposals WHERE lower(title) = lower(?) AND COALESCE(date, \'\') = ?'),
-		insert: db.prepare('INSERT INTO proposals (title, ask, company, kind, date, called_by, url, day, effect_each, effect_unit, effect_url) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'),
+		insert: db.prepare('INSERT INTO proposals (title, ask, company, kind, date, called_by, url, day, effect_each, effect_unit, effect_per, effect_url) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'),
 		all: db.prepare('SELECT * FROM proposals ORDER BY id'),
 		one: db.prepare('SELECT * FROM proposals WHERE id = ?'),
 		del: db.prepare('DELETE FROM proposals WHERE id = ?'),
 		slug: db.prepare('SELECT 1 FROM actions WHERE slug = ?'),
 		maxSort: db.prepare('SELECT COALESCE(MAX(sort), 0) AS n FROM actions'),
-		addAction: db.prepare(`INSERT INTO actions (slug, title, ask, company, kind, called_by, called_by_url, date, next, sort, repeat, until, days, effect_each, effect_unit, effect_url)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, NULL, NULL, 1, ?, ?, ?)`)
+		addAction: db.prepare(`INSERT INTO actions (slug, title, ask, company, kind, called_by, called_by_url, date, next, sort, repeat, until, days, effect_each, effect_unit, effect_per, effect_url)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, NULL, NULL, 1, ?, ?, ?, ?)`)
 	};
 
 	/**
@@ -142,7 +147,7 @@ export function createProposals(db) {
 		const v = c.value;
 		if (q.same.get(v.title, v.date ?? '')) return 'already';
 		if (Number(q.count.get().n) >= MAX_WAITING) return 'full';
-		q.insert.run(v.title, v.ask, v.company, v.kind, v.date, v.calledBy, v.url, today, v.effectEach, v.effectUnit, v.effectUrl);
+		q.insert.run(v.title, v.ask, v.company, v.kind, v.date, v.calledBy, v.url, today, v.effectEach, v.effectUnit, v.effectPer, v.effectUrl);
 		return 'waiting';
 	}
 
@@ -165,7 +170,7 @@ export function createProposals(db) {
 		for (let n = 2; q.slug.get(slug); n++) slug = `${slugFor(p.title, p.date)}-${n}`;
 		db.exec('BEGIN');
 		try {
-			q.addAction.run(slug, p.title, p.ask, p.company, p.kind, p.called_by, p.url, p.date, Number(q.maxSort.get().n) + 10, p.effect_each ?? null, p.effect_unit ?? null, p.effect_url ?? null);
+			q.addAction.run(slug, p.title, p.ask, p.company, p.kind, p.called_by, p.url, p.date, Number(q.maxSort.get().n) + 10, p.effect_each ?? null, p.effect_unit ?? null, p.effect_per ?? null, p.effect_url ?? null);
 			q.del.run(id);
 			db.exec('COMMIT');
 		} catch (e) {

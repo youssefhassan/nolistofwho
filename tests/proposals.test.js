@@ -113,19 +113,19 @@ test('a proposal keeps nothing about the sender', () => {
 	proposals.propose({ ...GOOD, ticket: 'a'.repeat(64), email: 'x@example.org', ip: '1.2.3.4' }, { today: TODAY });
 	const cols = db.prepare('PRAGMA table_info(proposals)').all().map((c) => c.name);
 	// effect and effect_url are about the campaign (Dec 1, 2026), not about who sent it
-	assert.deepEqual(cols, ['id', 'title', 'ask', 'company', 'kind', 'date', 'called_by', 'url', 'effect', 'effect_each', 'effect_unit', 'effect_url', 'day']);
+	assert.deepEqual(cols, ['id', 'title', 'ask', 'company', 'kind', 'date', 'called_by', 'url', 'effect', 'effect_each', 'effect_unit', 'effect_per', 'effect_url', 'day']);
 });
 
 // The effect: what one person's part is worth (Dec 1, 2026)
 test('an effect is optional, needs a source, and goes with the action when accepted', () => {
 	const { counter, proposals } = fresh();
 	assert.equal(proposals.propose({ ...GOOD, title: 'No effect given' }, { today: TODAY }), 'waiting');
-	assert.equal(proposals.propose({ ...GOOD, title: 'Too short', effectEach: 'a lot', effectUnit: 'dollars' }, { today: TODAY }), 'bad:effect');
-	assert.equal(proposals.propose({ ...GOOD, title: 'No unit', effectEach: 56, effectUnit: 'gold' }, { today: TODAY }), 'bad:effect');
-	assert.equal(proposals.propose({ ...GOOD, title: 'Nothing', effectEach: 0, effectUnit: 'dollars' }, { today: TODAY }), 'bad:effect');
-	assert.equal(proposals.propose({ ...GOOD, title: 'No source', effectEach: 56, effectUnit: 'dollars' }, { today: TODAY }), 'bad:effectUrl');
-	assert.equal(proposals.propose({ ...GOOD, title: 'Bad source', effectEach: 56, effectUnit: 'dollars', effectUrl: 'http://example.org' }, { today: TODAY }), 'bad:effectUrl');
-	const withEffect = { ...GOOD, title: 'With an effect', effectEach: 56, effectUnit: 'dollars', effectUrl: 'https://example.org/report' };
+	assert.equal(proposals.propose({ ...GOOD, title: 'Too short', effectEach: 'a lot', effectUnit: 'dollars', effectPer: 'year' }, { today: TODAY }), 'bad:effect');
+	assert.equal(proposals.propose({ ...GOOD, title: 'No unit', effectEach: 56, effectUnit: 'gold', effectPer: 'year' }, { today: TODAY }), 'bad:effect');
+	assert.equal(proposals.propose({ ...GOOD, title: 'Nothing', effectEach: 0, effectUnit: 'dollars', effectPer: 'year' }, { today: TODAY }), 'bad:effect');
+	assert.equal(proposals.propose({ ...GOOD, title: 'No source', effectEach: 56, effectUnit: 'dollars', effectPer: 'year' }, { today: TODAY }), 'bad:effectUrl');
+	assert.equal(proposals.propose({ ...GOOD, title: 'Bad source', effectEach: 56, effectUnit: 'dollars', effectPer: 'year', effectUrl: 'http://example.org' }, { today: TODAY }), 'bad:effectUrl');
+	const withEffect = { ...GOOD, title: 'With an effect', effectEach: 56, effectUnit: 'dollars', effectPer: 'year', effectUrl: 'https://example.org/report' };
 	assert.equal(proposals.propose(withEffect, { today: TODAY }), 'waiting');
 	const p = proposals.waiting().find((x) => x.title === 'With an effect');
 	assert.equal(p.effect_each, 56);
@@ -133,6 +133,7 @@ test('an effect is optional, needs a source, and goes with the action when accep
 	const a = counter.getAction(slug);
 	assert.equal(a.effect_each, 56);
 	assert.equal(a.effect_unit, 'dollars');
+	assert.equal(a.effect_per, 'year');
 	assert.equal(a.effect_url, 'https://example.org/report');
 });
 
@@ -141,5 +142,5 @@ test('a proposals table from before the effect gets its new columns', () => {
 	createCounter(db, { batchSeconds: 0 });
 	db.exec("CREATE TABLE proposals (id INTEGER PRIMARY KEY, title TEXT NOT NULL, ask TEXT NOT NULL, company TEXT NOT NULL, kind TEXT NOT NULL, date TEXT, called_by TEXT NOT NULL, url TEXT NOT NULL, day TEXT NOT NULL)");
 	const proposals = createProposals(db);
-	assert.equal(proposals.propose({ ...GOOD, effectEach: 56, effectUnit: 'dollars', effectUrl: 'https://example.org/report' }, { today: TODAY }), 'waiting');
+	assert.equal(proposals.propose({ ...GOOD, effectEach: 56, effectUnit: 'dollars', effectPer: 'year', effectUrl: 'https://example.org/report' }, { today: TODAY }), 'waiting');
 });

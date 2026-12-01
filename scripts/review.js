@@ -27,7 +27,7 @@ if (!cmd) {
 		console.log(`    ${p.kind === 'day' ? p.date : 'a step, any day'} · aimed at ${p.company} · sent ${p.day}`);
 		console.log(`    Ask: ${p.ask}`);
 		console.log(`    Called by: ${p.called_by}`);
-		if (p.effect_each) console.log(`    One person's part, as they say: about ${p.effect_each} ${p.effect_unit} ${p.kind === 'step' ? 'a year' : 'on that day'}\n    Their source for it: ${p.effect_url}`);
+		if (p.effect_each) console.log(`    One person's part, as they say: about ${p.effect_each} ${p.effect_unit} ${p.effect_per === 'year' ? 'a year' : 'on one day'}\n    Their source for it: ${p.effect_url}`);
 		console.log(`    Read it at: ${p.url}\n`);
 	}
 } else if (cmd === 'accept' && Number.isInteger(id)) {

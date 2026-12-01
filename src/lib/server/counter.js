@@ -25,8 +25,9 @@ CREATE TABLE IF NOT EXISTS actions (
   until TEXT,                     -- weekly: the last round starts on or before this day; NULL: no end yet
   days INTEGER NOT NULL DEFAULT 1, -- how long one round lasts: 1 for a day, 31 for a month
   effect TEXT,                    -- not used: the figure is a number now (evening of Dec 1, 2026)
-  effect_each REAL,               -- roughly what the company earns from one person: in a year for a step, in one day for a day
+  effect_each REAL,               -- roughly what the company earns from one person, in a day or in a year
   effect_unit TEXT,               -- 'dollars' or 'euros'
+  effect_per TEXT,                -- 'day' or 'year'
   effect_url TEXT                 -- where that figure comes from
 );
 -- WITHOUT ROWID: rows sit in ticket order, so the file does not record who came first.
@@ -430,6 +431,7 @@ function migrate(db) {
 		if (!a.includes('effect_url')) db.exec('ALTER TABLE actions ADD COLUMN effect_url TEXT');
 		if (!a.includes('effect_each')) db.exec('ALTER TABLE actions ADD COLUMN effect_each REAL');
 		if (!a.includes('effect_unit')) db.exec('ALTER TABLE actions ADD COLUMN effect_unit TEXT');
+		if (!a.includes('effect_per')) db.exec('ALTER TABLE actions ADD COLUMN effect_per TEXT');
 	}
 	if (has('entries')) {
 		const e = cols('entries');

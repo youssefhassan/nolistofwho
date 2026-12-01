@@ -19,6 +19,8 @@ export function milestone(total) {
 
 /** The units a rough figure can be given in. */
 export const UNITS = ['dollars', 'euros'];
+/** One person's part is counted for one day (a strike, a day off) or for a year (leaving, cancelling). */
+export const PERS = ['day', 'year'];
 
 /**
  * A rough amount, said roughly: two figures at most, so nobody reads it as exact.
