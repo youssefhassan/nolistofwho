@@ -223,7 +223,7 @@
 				<div class="two">
 					<div>
 						<label class="plain" for="city">City or town (optional)</label>
-						<input id="city" type="text" autocomplete="off" maxlength="40" bind:value={city} placeholder="New York" />
+						<input id="city" type="text" autocomplete="off" maxlength="40" bind:value={city} placeholder="City" />
 					</div>
 					<div>
 						<label class="plain" for="plz">Postal code (optional)</label>

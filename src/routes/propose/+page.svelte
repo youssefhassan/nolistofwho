@@ -69,7 +69,7 @@
 		{:else}
 			<form class="join" onsubmit={send}>
 				<label for="p-title">Name of the action</label>
-				<input id="p-title" bind:value={title} required minlength={L.title[0]} maxlength={L.title[1]} placeholder="One day off Instagram" />
+				<input id="p-title" bind:value={title} required minlength={L.title[0]} maxlength={L.title[1]} placeholder="A short name for the action" />
 
 				<label for="p-ask">What do people do?</label>
 				<textarea id="p-ask" bind:value={ask} required minlength={L.ask[0]} maxlength={L.ask[1]} rows="3" placeholder="One or two short sentences."></textarea>
