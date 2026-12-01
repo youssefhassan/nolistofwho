@@ -105,7 +105,7 @@
 
 				<label for="p-effect">What is one person's part worth? (optional)</label>
 				<input id="p-effect" bind:value={effect} maxlength={L.effect[1]} placeholder="About … per person, per day or per year" />
-				<p class="muted small">For example, the money a company does not earn from one person in a day or a year. An estimate is fine if you say so. No figure without a source.</p>
+				<p class="muted small">For example, the money a company does not earn from one person in a day or a year. It will be shown as a rough figure, so write "about" or "roughly". No figure without a source.</p>
 				{#if effect.trim()}
 					<label for="p-effect-url">Where does that figure come from?</label>
 					<input id="p-effect-url" type="url" bind:value={effectUrl} maxlength={L.url[1]} placeholder="https://" />
