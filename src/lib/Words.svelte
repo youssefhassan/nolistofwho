@@ -3,6 +3,7 @@
 	// On the front page it sits at the top; on an action page it only appears when there are no words yet.
 	import { onMount } from 'svelte';
 	import { key, initKey, setKey, clearKey } from '#lib/words.svelte.js';
+	import { loadMine } from '#lib/device.js';
 	let { onforget = () => {} } = $props();
 
 	let mode = $state(null); // null | 'new' | 'back'
@@ -139,6 +140,7 @@
 	</div>
 {:else if mode === 'new'}
 	<ol class="words" aria-label="Your six words">{#each fresh as w}<li>{w}</li>{/each}</ol>
+	{#if Object.keys(loadMine()).length}<p class="muted small"><b>What this device already counted stays counted.</b> New words are a new ticket: they count from your next action. Don't count again where you already did, or you count twice.</p>{/if}
 	<p><b>Write them on paper, or take a photo.</b> They are the only way back: to join next week, or the next action. Nobody, not even us, can give them to you again. Lose them, and you simply count as someone new.</p>
 	<p class="muted small">Paper is safest. A photo that your phone backs up to Google or Apple puts the words in their cloud. The words don't say who you are, but still.</p>
 	<div class="row2">

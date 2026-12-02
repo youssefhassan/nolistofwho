@@ -213,7 +213,9 @@
 {:else if doneHere && !again}
 	<section class="join">
 		<h2>You're counted.</h2>
-		<p>This device already counted for this{a.repeat === 'weekly' ? ' week' : ''}. Pressing again would not add you twice: one set of words counts once.</p>
+		<!-- The mark belongs to this device, not to the words (Youssef found it, Dec 2, 2026): after "make new words" the old
+		     count stays in the number, and nobody can take it out, so the device keeps saying "counted". -->
+		<p>This device already counted for this{a.repeat === 'weekly' ? ' week' : ''}. With the same six words, pressing again would not add you twice. With new words, it would: new words are a new ticket, and your first count stays in the number.</p>
 		<button type="button" class="ghost small-btn" onclick={() => (again = true)}>Someone else wants to count on this device</button>
 	</section>
 {:else}
