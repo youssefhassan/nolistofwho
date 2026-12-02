@@ -1,6 +1,6 @@
 import { error } from '@sveltejs/kit';
 import { counter, pause, today, now, batchSeconds } from '#lib/server/db.js';
-import { COMPANIES, currentRound, pastRounds, roundState } from '#lib/server/counter.js';
+import { currentRound, pastRounds, roundState } from '#lib/server/counter.js';
 
 export function load({ params }) {
 	const a = counter.getAction(params.slug);
@@ -15,7 +15,7 @@ export function load({ params }) {
 	const areaKey = shown?.key ? `${a.slug}@${shown.key}` : a.slug;
 	const next = a.next ? counter.getAction(a.next) : null;
 	return {
-		action: { slug: a.slug, title: a.title, ask: a.ask, company: a.company, kind: a.kind, date: a.date, repeat: a.repeat, until: a.until, days: a.days, calledBy: a.called_by, calledByUrl: a.called_by_url, effectEach: a.effect_each ?? null, effectUnit: a.effect_unit ?? null, effectPer: a.effect_per ?? null, companyName: COMPANIES.find((c) => c.id === a.company)?.name ?? null, effectUrl: a.effect_url ?? null },
+		action: { slug: a.slug, title: a.title, ask: a.ask, company: a.company, kind: a.kind, date: a.date, repeat: a.repeat, until: a.until, days: a.days, calledBy: a.called_by, calledByUrl: a.called_by_url, effectEach: a.effect_each ?? null, effectUnit: a.effect_unit ?? null, effectPer: a.effect_per ?? null, companyName: counter.listCompanies().find((c) => c.id === a.company)?.name ?? null, effectUrl: a.effect_url ?? null },
 		round: shown,
 		state,
 		in: c.in,

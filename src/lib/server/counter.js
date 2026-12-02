@@ -14,7 +14,7 @@ CREATE TABLE IF NOT EXISTS actions (
   slug TEXT PRIMARY KEY,
   title TEXT NOT NULL,
   ask TEXT NOT NULL,
-  company TEXT NOT NULL,          -- 'bigtech', 'amazon', 'x', 'meta', 'google'
+  company TEXT NOT NULL,          -- 'bigtech', 'amazon', 'x', 'meta', 'google', or an id from the companies table
   kind TEXT NOT NULL,             -- 'day' (has a date) or 'step' (any day)
   called_by TEXT,                 -- another group's name, or NULL when it is ours
   called_by_url TEXT,
@@ -29,6 +29,11 @@ CREATE TABLE IF NOT EXISTS actions (
   effect_unit TEXT,               -- 'dollars' or 'euros'
   effect_per TEXT,                -- 'day' or 'year'
   effect_url TEXT                 -- where that figure comes from
+);
+-- Companies added by accepting a proposed campaign (Youssef, Dec 2, 2026). The first five are in COMPANIES below.
+CREATE TABLE IF NOT EXISTS companies (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL
 );
 -- WITHOUT ROWID: rows sit in ticket order, so the file does not record who came first.
 -- round: '' for an action that happens once, or the start day of one round of a repeating action.
@@ -229,6 +234,7 @@ export function createCounter(db, opts = {}) {
 
 	const q = {
 		action: db.prepare('SELECT * FROM actions WHERE slug = ?'),
+		companies: db.prepare('SELECT id, name FROM companies ORDER BY name'),
 		actions: db.prepare('SELECT * FROM actions ORDER BY sort'),
 		entry: db.prepare('SELECT did_it FROM entries WHERE action_slug = ? AND round = ? AND ticket = ?'),
 		insert: db.prepare('INSERT INTO entries (action_slug, round, ticket, country, day, did_it) VALUES (?, ?, ?, ?, ?, ?)'),
@@ -421,7 +427,12 @@ export function createCounter(db, opts = {}) {
 		return n;
 	}
 
-	return { join, numbers, nextUpdate, takenAt, countOf, areas, remove, getAction, listActions };
+	/** The five we started with, then the ones that came in with an accepted campaign. */
+	function listCompanies() {
+		return [...COMPANIES, ...q.companies.all().map((c) => ({ id: c.id, name: c.name }))];
+	}
+
+	return { join, numbers, nextUpdate, takenAt, countOf, areas, remove, getAction, listActions, listCompanies };
 }
 
 /** Bring an older file up to date. Staging files from before Nov 17 have no city, no rounds, no repeat. */

@@ -11,7 +11,8 @@ CREATE TABLE IF NOT EXISTS proposals (
   id INTEGER PRIMARY KEY,
   title TEXT NOT NULL,
   ask TEXT NOT NULL,
-  company TEXT NOT NULL,
+  company TEXT NOT NULL,          -- a known company's id, or 'other' with the name in company_new
+  company_new TEXT,               -- a company that is not on the list yet; it is added only when the campaign is accepted
   kind TEXT NOT NULL,             -- 'day' (a strike, a shutdown, a day to leave together) or 'step' (any day)
   date TEXT,                      -- YYYY-MM-DD for a day
   called_by TEXT NOT NULL,        -- the group or the name the call goes out under
@@ -27,7 +28,9 @@ CREATE TABLE IF NOT EXISTS proposals (
 
 /** How many proposals may wait at once. A flood fills this and stops; it cannot fill the disk. */
 export const MAX_WAITING = 200;
-export const LIMITS = { title: [4, 60], ask: [10, 200], calledBy: [2, 60], url: [12, 200] };
+export const LIMITS = { title: [4, 60], ask: [10, 200], calledBy: [2, 60], url: [12, 200], company: [2, 40] };
+/** The choice in the form for a company that is not on the list (Youssef, Dec 2, 2026: "they can enter a new company and then I can add it or not"). */
+export const OTHER = 'other';
 /** One person's part, in dollars or euros: more than nothing, and not a fantasy. */
 export const EFFECT_MAX = 100000;
 
@@ -66,13 +69,25 @@ function cleanUrl(s) {
  * Checks a proposal and tidies it. Returns { ok: true, value } or { ok: false, field }.
  * @param {any} input
  * @param {string} today YYYY-MM-DD
+ * @param {{ id: string, name: string }[]} companies the companies known now
  */
-export function cleanProposal(input, today = dayOf()) {
+export function cleanProposal(input, today = dayOf(), companies = COMPANIES) {
 	const title = line(input?.title);
 	const ask = line(input?.ask);
 	const calledBy = line(input?.calledBy);
 	const url = cleanUrl(input?.url);
-	const company = COMPANIES.some((c) => c.id === input?.company) ? input.company : '';
+	let company = companies.some((c) => c.id === input?.company) ? input.company : '';
+	let companyNew = null;
+	if (input?.company === OTHER) {
+		const name = line(input?.companyNew);
+		// Someone who types a name that is already on the list means that company.
+		const known = companies.find((c) => c.name.toLowerCase() === name.toLowerCase());
+		if (known) company = known.id;
+		else if (name.length >= LIMITS.company[0] && name.length <= LIMITS.company[1]) {
+			company = OTHER;
+			companyNew = name;
+		}
+	}
 	const kind = input?.kind === 'step' ? 'step' : input?.kind === 'day' ? 'day' : '';
 	const between = (s, [min, max]) => s.length >= min && s.length <= max;
 	if (!between(title, LIMITS.title)) return { ok: false, field: 'title' };
@@ -104,7 +119,7 @@ export function cleanProposal(input, today = dayOf()) {
 		if (!realDay(input?.date) || input.date < today || input.date > addDays(today, 731)) return { ok: false, field: 'date' };
 		date = input.date;
 	}
-	return { ok: true, value: { title, ask, calledBy, url, company, kind, date, effectEach, effectUnit, effectPer, effectUrl } };
+	return { ok: true, value: { title, ask, calledBy, url, company, companyNew, kind, date, effectEach, effectUnit, effectPer, effectUrl } };
 }
 
 /** "Leave X together", 2027 -> "leave-x-together-2027". Letters and digits only, so it is safe in an address. */
@@ -124,10 +139,13 @@ export function createProposals(db) {
 	if (!have.includes('effect_each')) db.exec('ALTER TABLE proposals ADD COLUMN effect_each REAL');
 	if (!have.includes('effect_unit')) db.exec('ALTER TABLE proposals ADD COLUMN effect_unit TEXT');
 	if (!have.includes('effect_per')) db.exec('ALTER TABLE proposals ADD COLUMN effect_per TEXT');
+	if (!have.includes('company_new')) db.exec('ALTER TABLE proposals ADD COLUMN company_new TEXT');
 	const q = {
 		count: db.prepare('SELECT COUNT(*) AS n FROM proposals'),
 		same: db.prepare('SELECT 1 FROM proposals WHERE lower(title) = lower(?) AND COALESCE(date, \'\') = ?'),
-		insert: db.prepare('INSERT INTO proposals (title, ask, company, kind, date, called_by, url, day, effect_each, effect_unit, effect_per, effect_url) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'),
+		insert: db.prepare('INSERT INTO proposals (title, ask, company, kind, date, called_by, url, day, effect_each, effect_unit, effect_per, effect_url, company_new) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'),
+		companies: db.prepare('SELECT id, name FROM companies'),
+		addCompany: db.prepare('INSERT INTO companies (id, name) VALUES (?, ?)'),
 		all: db.prepare('SELECT * FROM proposals ORDER BY id'),
 		one: db.prepare('SELECT * FROM proposals WHERE id = ?'),
 		del: db.prepare('DELETE FROM proposals WHERE id = ?'),
@@ -137,17 +155,33 @@ export function createProposals(db) {
 			VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, NULL, NULL, 1, ?, ?, ?, ?)`)
 	};
 
+	function allCompanies() {
+		return [...COMPANIES, ...q.companies.all()];
+	}
+
+	/** The id for a company that comes in with an accepted campaign: the one it has, or a new one made from its name. */
+	function companyFor(name) {
+		const all = allCompanies();
+		const known = all.find((c) => c.name.toLowerCase() === name.toLowerCase());
+		if (known) return known.id;
+		const base = slugFor(name, null);
+		let id = base === 'action' ? 'company' : base;
+		for (let n = 2; id === OTHER || all.some((c) => c.id === id); n++) id = `${base === 'action' ? 'company' : base}-${n}`;
+		q.addCompany.run(id, name);
+		return id;
+	}
+
 	/**
 	 * Put a proposal on the waiting list.
 	 * Returns 'waiting' (kept), 'already' (the same title and day is waiting), 'full' or 'bad:<field>'.
 	 */
 	function propose(input, { today = dayOf() } = {}) {
-		const c = cleanProposal(input, today);
+		const c = cleanProposal(input, today, allCompanies());
 		if (!c.ok) return `bad:${c.field}`;
 		const v = c.value;
 		if (q.same.get(v.title, v.date ?? '')) return 'already';
 		if (Number(q.count.get().n) >= MAX_WAITING) return 'full';
-		q.insert.run(v.title, v.ask, v.company, v.kind, v.date, v.calledBy, v.url, today, v.effectEach, v.effectUnit, v.effectPer, v.effectUrl);
+		q.insert.run(v.title, v.ask, v.company, v.kind, v.date, v.calledBy, v.url, today, v.effectEach, v.effectUnit, v.effectPer, v.effectUrl, v.companyNew);
 		return 'waiting';
 	}
 
@@ -170,7 +204,9 @@ export function createProposals(db) {
 		for (let n = 2; q.slug.get(slug); n++) slug = `${slugFor(p.title, p.date)}-${n}`;
 		db.exec('BEGIN');
 		try {
-			q.addAction.run(slug, p.title, p.ask, p.company, p.kind, p.called_by, p.url, p.date, Number(q.maxSort.get().n) + 10, p.effect_each ?? null, p.effect_unit ?? null, p.effect_per ?? null, p.effect_url ?? null);
+			// A new company goes on the list only now, with the yes.
+			const company = p.company === OTHER ? companyFor(p.company_new) : p.company;
+			q.addAction.run(slug, p.title, p.ask, company, p.kind, p.called_by, p.url, p.date, Number(q.maxSort.get().n) + 10, p.effect_each ?? null, p.effect_unit ?? null, p.effect_per ?? null, p.effect_url ?? null);
 			q.del.run(id);
 			db.exec('COMMIT');
 		} catch (e) {

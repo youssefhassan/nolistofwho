@@ -113,7 +113,7 @@ test('a proposal keeps nothing about the sender', () => {
 	proposals.propose({ ...GOOD, ticket: 'a'.repeat(64), email: 'x@example.org', ip: '1.2.3.4' }, { today: TODAY });
 	const cols = db.prepare('PRAGMA table_info(proposals)').all().map((c) => c.name);
 	// effect and effect_url are about the campaign (Dec 1, 2026), not about who sent it
-	assert.deepEqual(cols, ['id', 'title', 'ask', 'company', 'kind', 'date', 'called_by', 'url', 'effect', 'effect_each', 'effect_unit', 'effect_per', 'effect_url', 'day']);
+	assert.deepEqual(cols, ['id', 'title', 'ask', 'company', 'company_new', 'kind', 'date', 'called_by', 'url', 'effect', 'effect_each', 'effect_unit', 'effect_per', 'effect_url', 'day']);
 });
 
 // The effect: what one person's part is worth (Dec 1, 2026)
@@ -143,4 +143,36 @@ test('a proposals table from before the effect gets its new columns', () => {
 	db.exec("CREATE TABLE proposals (id INTEGER PRIMARY KEY, title TEXT NOT NULL, ask TEXT NOT NULL, company TEXT NOT NULL, kind TEXT NOT NULL, date TEXT, called_by TEXT NOT NULL, url TEXT NOT NULL, day TEXT NOT NULL)");
 	const proposals = createProposals(db);
 	assert.equal(proposals.propose({ ...GOOD, effectEach: 56, effectUnit: 'dollars', effectPer: 'year', effectUrl: 'https://example.org/report' }, { today: TODAY }), 'waiting');
+});
+
+// A company that is not on the list (Youssef, Dec 2, 2026)
+test('a new company waits with the proposal and joins the list only when it is accepted', () => {
+	const { db, counter, proposals } = fresh();
+	const before = counter.listCompanies().length;
+	assert.equal(proposals.propose({ ...GOOD, title: 'Leave Spotify', company: 'other', companyNew: '  Spotify ' }, { today: TODAY }), 'waiting');
+	assert.equal(proposals.waiting()[0].company_new, 'Spotify');
+	assert.equal(counter.listCompanies().length, before);
+	const { slug } = proposals.accept(proposals.waiting()[0].id);
+	assert.equal(counter.getAction(slug).company, 'spotify');
+	assert.deepEqual(counter.listCompanies().at(-1), { id: 'spotify', name: 'Spotify' });
+	// the next proposal can pick it from the list, or type it again: no second Spotify
+	assert.equal(proposals.propose({ ...GOOD, title: 'A day off Spotify', company: 'spotify' }, { today: TODAY }), 'waiting');
+	assert.equal(proposals.propose({ ...GOOD, title: 'Cancel Spotify', company: 'other', companyNew: 'SPOTIFY' }, { today: TODAY }), 'waiting');
+	for (const p of proposals.waiting()) proposals.accept(p.id);
+	assert.equal(db.prepare('SELECT COUNT(*) AS n FROM companies').get().n, 1);
+});
+
+test('a new company needs a name, a refused one leaves nothing, and a known name is that company', () => {
+	const { db, proposals } = fresh();
+	assert.equal(proposals.propose({ ...GOOD, company: 'other' }, { today: TODAY }), 'bad:company');
+	assert.equal(proposals.propose({ ...GOOD, company: 'other', companyNew: 'P' }, { today: TODAY }), 'bad:company');
+	assert.equal(proposals.propose({ ...GOOD, company: 'other', companyNew: 'x'.repeat(41) }, { today: TODAY }), 'bad:company');
+	assert.equal(cleanProposal({ ...GOOD, company: 'other', companyNew: 'amazon' }, TODAY).value.company, 'amazon');
+	proposals.propose({ ...GOOD, company: 'other', companyNew: 'Palantir' }, { today: TODAY });
+	proposals.refuse(proposals.waiting()[0].id);
+	assert.equal(db.prepare('SELECT COUNT(*) AS n FROM companies').get().n, 0);
+	// a name without Latin letters still gets an id
+	proposals.propose({ ...GOOD, company: 'other', companyNew: 'شركة' }, { today: TODAY });
+	const { slug } = proposals.accept(proposals.waiting()[0].id);
+	assert.equal(db.prepare('SELECT company FROM actions WHERE slug = ?').get(slug).company, 'company');
 });

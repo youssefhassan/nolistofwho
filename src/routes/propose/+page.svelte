@@ -9,6 +9,7 @@
 	let calledBy = $state('');
 	let url = $state('');
 	let company = $state('bigtech');
+	let companyNew = $state('');
 	let kind = $state('day');
 	let date = $state('');
 	let effect = $state('');
@@ -24,7 +25,7 @@
 		ask: `The ask needs ${L.ask[0]} to ${L.ask[1]} characters.`,
 		calledBy: `Say who is calling it, in ${L.calledBy[0]} to ${L.calledBy[1]} characters.`,
 		url: 'The link has to start with https:// and lead to a page where the call can be read.',
-		company: 'Pick who it is aimed at.',
+		company: `Pick who it is aimed at. A company that is not on the list needs a name of ${L.company[0]} to ${L.company[1]} characters.`,
 		kind: 'Pick a day or a step.',
 		date: 'Pick a day from today on, at most two years away.',
 		effect: 'The figure has to be a number above zero, for one person. Or leave it empty.',
@@ -37,7 +38,7 @@
 		result = null;
 		try {
 			const { solvePuzzle } = await import('#lib/ticket.js');
-			const body = { title, ask, calledBy, url, company, kind, date: kind === 'day' ? date : undefined, effectEach: String(effect).trim() ? Number(effect) : undefined, effectUnit, effectPer, effectUrl: String(effect).trim() ? effectUrl : undefined };
+			const body = { title, ask, calledBy, url, company, companyNew: company === data.other ? companyNew : undefined, kind, date: kind === 'day' ? date : undefined, effectEach: String(effect).trim() ? Number(effect) : undefined, effectUnit, effectPer, effectUrl: String(effect).trim() ? effectUrl : undefined };
 			let res, out;
 			// A puzzle made before a server restart is refused once; then a fresh one is fetched and solved.
 			for (let attempt = 0; attempt < 2; attempt++) {
@@ -96,7 +97,13 @@
 				<label for="p-company">Aimed at</label>
 				<select id="p-company" bind:value={company}>
 					{#each data.companies as c}<option value={c.id}>{c.name}</option>{/each}
+					<option value={data.other}>Another company (not on the list)</option>
 				</select>
+				{#if company === data.other}
+					<label for="p-company-new">Which company?</label>
+					<input id="p-company-new" bind:value={companyNew} required minlength={L.company[0]} maxlength={L.company[1]} placeholder="The company's name" />
+					<p class="muted small">It is added to the counter only if I accept the campaign.</p>
+				{/if}
 
 				<label for="p-by">Who is calling it?</label>
 				<input id="p-by" bind:value={calledBy} required minlength={L.calledBy[0]} maxlength={L.calledBy[1]} placeholder="The group's name, or yours" />

@@ -1,5 +1,5 @@
 import { counter, now } from '#lib/server/db.js';
-import { COMPANIES, stateOf, currentRound } from '#lib/server/counter.js';
+import { stateOf, currentRound } from '#lib/server/counter.js';
 import { milestone } from '#lib/milestones.js';
 
 export function load() {
@@ -22,7 +22,7 @@ export function load() {
 	const step = (a) => (a.kind === 'step' ? 1 : 0);
 	const order = (a, b) => step(a) - step(b) || (step(a) ? 0 : a.date.localeCompare(b.date));
 	return {
-		groups: COMPANIES.map((c) => ({ ...c, actions: open.filter((a) => a.company === c.id).sort(order) })),
+		groups: counter.listCompanies().map((c) => ({ ...c, actions: open.filter((a) => a.company === c.id).sort(order) })),
 		past: actions.filter((a) => a.state === 'past').sort((a, b) => b.date.localeCompare(a.date))
 	};
 }

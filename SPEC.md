@@ -179,6 +179,7 @@ A public number: how many people did a thing against big tech, together, on a da
 
 His words: "we need to clean and to add strikes and exodus dates on the counter .. make people able to add their campaigns .. which has to be accepted by me."
 
+- **Another company (Youssef, Dec 2, 2026: "the person can suggest a new company like Palantir, Spotify ... they can enter a new company and then I can add it or not. Depends if the proposal was approved").** In the form, "Aimed at" ends with "Another company (not on the list)" and a field for its name (2 to 40 characters). The name waits with the proposal. It joins the list of companies only when the campaign is accepted with `scripts/review.js`; a refused proposal leaves nothing. A name that is already on the list means that company, so there is no second Spotify. Added companies are kept in their own small table; the first five stay in the code.
 - **The form** is at `/propose`: name, what people do, one day or any day, aimed at which company, who is calling it, and an https link where the call can be read. The same puzzle and rate limit as counting, and the pause switch stops it too.
 - **What is kept:** the text and the day it was sent, in the table `proposals`. No ticket, no email, no IP address. At most 200 wait at once.
 - **Nothing is public until accepted.** There is no admin page. On the server: `node scripts/review.js` lists what waits; `accept <id> [slug]` turns one into an action and takes it off the list; `refuse <id>` deletes it. To change the wording, refuse it and add the action to `SEED`.
