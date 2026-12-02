@@ -87,9 +87,9 @@ export const SEED = [
 	// Always open, like the other Amazon steps (Youssef, Nov 20, 2026: "the strike is just the strike... it should be there always").
 	// The slug keeps its "2026" so the address stays the same.
 	{ slug: 'amazon-delete-2026', title: 'I deleted my Amazon account', ask: 'Close your Amazon account for good. Request your data first.', company: 'amazon', kind: 'step', sort: 45 },
-	{ slug: 'x-sundays', title: 'Sundays off X', ask: "Don't open X on Sunday. From Jan 3, bring one person.", company: 'x', kind: 'day', repeat: 'weekly', date: '2026-11-22', until: '2027-01-17', next: 'x-weekday', sort: 50 },
-	{ slug: 'x-weekday', title: 'One working day off X', ask: "One day, not every week. Don't open X on a working day, when the ads run. Request your X archive the same day.", company: 'x', kind: 'day', date: '2027-01-13', next: 'x-leave', sort: 70 },
-	{ slug: 'x-leave', title: 'Leave X together', ask: 'Post your new handle, then deactivate.', company: 'x', kind: 'day', date: '2027-01-20', sort: 80 },
+	{ slug: 'x-sundays', title: 'Sundays off X', ask: "Don't open X on Sunday. From Dec 13, bring one person.", company: 'x', kind: 'day', repeat: 'weekly', date: '2026-11-22', until: '2026-12-27', next: 'x-weekday', sort: 50 },
+	{ slug: 'x-weekday', title: 'One working day off X', ask: "One day, not every week. Don't open X on a working day, when the ads run. Request your X archive the same day.", company: 'x', kind: 'day', date: '2026-12-23', next: 'x-leave', sort: 70 },
+	{ slug: 'x-leave', title: 'Leave X together', ask: 'Post your new handle, then deactivate.', company: 'x', kind: 'day', date: '2026-12-31', sort: 80 },
 	{ slug: 'instagram-tuesdays', title: 'Instagram-free Tuesdays', ask: "Don't open Instagram on Tuesday.", company: 'meta', kind: 'day', repeat: 'weekly', date: '2026-11-24', sort: 85 },
 	{ slug: 'meta-delete-facebook', title: 'I deleted Facebook', ask: 'Download your data first, fix the apps you log into with Facebook, hand over your pages, then delete.', company: 'meta', kind: 'step', next: 'meta-less-personalised-ads', sort: 90,
 	  // Meta's own price in the EU for Facebook and Instagram without ads: 5.99 euros a month on the web since Nov 13, 2024, so about 72 euros a year.

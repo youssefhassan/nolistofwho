@@ -294,7 +294,7 @@ test('an older file is brought up to date, its entries kept', () => {
 test('calendar: a weekly action repeats, with its end', async () => {
 	const { calendar } = await import('../src/lib/calendar.js');
 	const ics = calendar(fresh().listActions(), { origin: 'https://nolistofwho.org' });
-	assert.match(ics, /UID:x-sundays@nolistofwho.org\r\nDTSTAMP:\d{8}T\d{6}Z\r\nDTSTART;VALUE=DATE:20261122\r\nDTEND;VALUE=DATE:20261123\r\nRRULE:FREQ=WEEKLY;UNTIL=20270117\r\n/);
+	assert.match(ics, /UID:x-sundays@nolistofwho.org\r\nDTSTAMP:\d{8}T\d{6}Z\r\nDTSTART;VALUE=DATE:20261122\r\nDTEND;VALUE=DATE:20261123\r\nRRULE:FREQ=WEEKLY;UNTIL=20261227\r\n/);
 	assert.match(ics, /UID:instagram-tuesdays@nolistofwho.org[\s\S]*?RRULE:FREQ=WEEKLY\r\n/);
 });
 
