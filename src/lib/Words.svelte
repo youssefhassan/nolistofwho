@@ -9,8 +9,50 @@
 	let fresh = $state([]);
 	let wroteDown = $state(false);
 	let remember = $state(false); // off unless ticked (SPEC): the words are a key
-	let typed = $state('');
+	// Typing words back in: six numbered boxes, one word each, like a serial number (Youssef, Dec 2, 2026).
+	// Each box is checked on its own, so a wrong word or a wrong order shows before the button, not after.
+	let boxes = $state(['', '', '', '', '', '']);
+	let left = $state([false, false, false, false, false, false]); // a box is checked once you leave it
+	let known = $state(/** @type {Set<string> | null} */ (null));
 	let typedError = $state('');
+	const clean = (w) => w.toLowerCase().replace(/[^a-z-]/g, '');
+	const okAt = (i) => known !== null && known.has(clean(boxes[i]));
+	const allOk = $derived(known !== null && boxes.every((w) => known.has(clean(w))));
+	/** @type {HTMLInputElement[]} */
+	let inputs = [];
+	async function loadList() {
+		if (known) return;
+		const { WORDS } = await import('#lib/wordlist.js');
+		known = new Set(WORDS);
+	}
+	// Space, comma, or a pasted line: spread the words over the boxes from this one on.
+	function spread(i, text) {
+		const parts = String(text).toLowerCase().split(/[\s,.;·/]+/).filter(Boolean);
+		if (parts.length < 2) return false;
+		const next = [...boxes];
+		parts.slice(0, 6 - i).forEach((w, k) => (next[i + k] = w));
+		boxes = next;
+		left = left.map((v, k) => v || (k >= i && k < i + parts.length));
+		inputs[Math.min(5, i + parts.length)]?.focus();
+		return true;
+	}
+	function onInput(i, e) {
+		typedError = '';
+		const v = e.currentTarget.value;
+		if (/[\s,.;·/]/.test(v)) {
+			if (!spread(i, v)) { boxes[i] = clean(v); inputs[i + 1]?.focus(); }
+			return;
+		}
+		boxes[i] = v;
+	}
+	function onPaste(i, e) {
+		const text = e.clipboardData?.getData('text') ?? '';
+		if (spread(i, text)) e.preventDefault();
+	}
+	function onKey(i, e) {
+		if (e.key === 'Backspace' && boxes[i] === '' && i > 0) { e.preventDefault(); inputs[i - 1]?.focus(); }
+		if (e.key === 'Enter') { e.preventDefault(); if (allOk) useTyped(); else inputs[Math.min(5, i + 1)]?.focus(); }
+	}
 	let copied = $state(false);
 	let show = $state(false);
 	let askForget = $state(false);
@@ -36,9 +78,9 @@
 
 	async function useTyped() {
 		const [{ readWords }, { WORDS }] = await Promise.all([import('#lib/ticket.js'), import('#lib/wordlist.js')]);
-		const w = readWords(typed, new Set(WORDS));
+		const w = readWords(boxes.map(clean).join(' '), new Set(WORDS));
 		if (!w) {
-			typedError = 'That is not six words from the list. Check each word, and the spaces between them.';
+			typedError = 'Some boxes are not words from the list. Check the ones marked in red.';
 			return;
 		}
 		typedError = '';
@@ -48,7 +90,8 @@
 	function done(w) {
 		setKey(w, remember);
 		fresh = [];
-		typed = '';
+		boxes = ['', '', '', '', '', ''];
+		left = [false, false, false, false, false, false];
 		mode = null;
 		show = false;
 	}
@@ -57,6 +100,7 @@
 		key.words = null;
 		key.remembered = false;
 		mode = 'back';
+		loadList();
 	}
 
 	function forget() {
@@ -91,7 +135,7 @@
 {:else if !mode}
 	<div class="choice">
 		<button type="button" class="go" onclick={make}>I'm new: make my words</button>
-		<button type="button" class="ghost" onclick={() => (mode = 'back')}>I have my words</button>
+		<button type="button" class="ghost" onclick={() => ((mode = 'back'), loadList())}>I have my words</button>
 	</div>
 {:else if mode === 'new'}
 	<ol class="words" aria-label="Your six words">{#each fresh as w}<li>{w}</li>{/each}</ol>
@@ -106,8 +150,20 @@
 		<label class="plain" for="wrote">I wrote them down, or I'm fine counting just once.</label>
 	</div>
 {:else}
-	<label for="typed">Your six words</label>
-	<textarea id="typed" rows="2" autocomplete="off" autocapitalize="off" spellcheck="false" bind:value={typed} placeholder="six words, in order"></textarea>
+	<fieldset class="serial">
+		<legend>Your six words, in order</legend>
+		<div class="boxes">
+			{#each boxes as w, i}
+				<div class="box" class:ok={okAt(i)} class:bad={left[i] && w.length > 0 && known !== null && !okAt(i)}>
+					<label class="num" for={`w${i}`}>{i + 1}</label>
+					<input id={`w${i}`} bind:this={inputs[i]} value={w} oninput={(e) => onInput(i, e)} onpaste={(e) => onPaste(i, e)} onkeydown={(e) => onKey(i, e)} onblur={() => ((boxes[i] = clean(boxes[i])), (left[i] = true))}
+						autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint={i < 5 ? 'next' : 'done'} aria-invalid={left[i] && w.length > 0 && known !== null && !okAt(i)} />
+					<span class="mark" aria-hidden="true">{okAt(i) ? '✓' : ''}</span>
+				</div>
+			{/each}
+		</div>
+		<p class="muted small">One word in each box. Paste all six into the first box, or press space to go to the next one. A wrong word, or the right words in another order, makes a different ticket.</p>
+	</fieldset>
 	{#if typedError}<p class="closed" role="alert">{typedError}</p>{/if}
 	<button type="button" class="linkish" onclick={make}>I lost them: make new words</button>
 {/if}
@@ -120,6 +176,19 @@
 	{#if mode === 'new'}
 		<button type="button" class="go" onclick={() => done(fresh)} disabled={!(wroteDown || remember)}>Use these words</button>
 	{:else}
-		<button type="button" class="go" onclick={useTyped} disabled={!typed.trim()}>Use these words</button>
+		<button type="button" class="go" onclick={useTyped} disabled={!allOk}>Use these words</button>
 	{/if}
 {/if}
+
+<style>
+	.serial { border: 0; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+	.serial legend { padding: 0; margin-bottom: 8px; }
+	.boxes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+	@media (min-width: 700px) { .boxes { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+	.box { display: grid; grid-template-columns: 2em minmax(0, 1fr) 1.4em; align-items: center; gap: 6px; }
+	.num { margin: 0; text-align: right; font-variant-numeric: tabular-nums; opacity: .7; }
+	.box input { min-width: 0; }
+	.box.ok input { border-color: var(--g); }
+	.box.bad input { border-color: var(--warn); outline: 1px solid var(--warn); }
+	.mark { color: var(--g); font-weight: 700; }
+</style>
